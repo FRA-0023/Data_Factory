@@ -1,0 +1,181 @@
+{
+  "name": "Data Factory — Autonomous Analyst Trigger & Deliverable Pipeline",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "1a1b1c1d-0001-4000-8000-000000000001",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [200, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/api/v1/analyze",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"csv_path\": \"data/sample_sales.csv\",\n  \"objective\": \"Identifica i driver di margine, segmenti ad alto rischio churn e anomalie sui ricavi\",\n  \"author\": \"Quantitative Advisory\",\n  \"async_mode\": true,\n  \"dry_run\": false\n}",
+        "options": {}
+      },
+      "id": "1a1b1c1d-0001-4000-8000-000000000002",
+      "name": "Trigger Autonomous Analysis",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [420, 300]
+    },
+    {
+      "parameters": {
+        "amount": 10,
+        "unit": "seconds"
+      },
+      "id": "1a1b1c1d-0001-4000-8000-000000000003",
+      "name": "Wait 10 Seconds",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [640, 300],
+      "webhookId": "e62db0fa-e7e0-47fa-8025-a7b3e0c03479"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=http://host.docker.internal:8000/api/v1/jobs/{{ $('Trigger Autonomous Analysis').item.json.job_id }}",
+        "options": {}
+      },
+      "id": "1a1b1c1d-0001-4000-8000-000000000004",
+      "name": "Poll Job Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [860, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-status-completed",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "completed",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "1a1b1c1d-0001-4000-8000-000000000005",
+      "name": "Is Analysis Completed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1080, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=http://host.docker.internal:8000{{ $json.pdf_url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "1a1b1c1d-0001-4000-8000-000000000006",
+      "name": "Download Executive PDF",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1340, 200]
+    },
+    {
+      "parameters": {
+        "content": "## Data Factory OS — n8n Orchestrator Integration\n\n1. **Trigger Asincrono**: Invio richiesta di analisi a FastAPI via `host.docker.internal:8000`.\n2. **Loop di Polling Antifragile**: Attesa a intervalli di 10s fino a completamento (zero timeout sui ReAct loop estesi).\n3. **Download Binario Deliverable**: Download del PDF vettoriale compilato stile McKinsey (`data`).\n4. **Estensione Canali**: Collega a valle di 'Download Executive PDF' i nodi di notifica (Telegram, Google Drive, Slack, Notion).",
+        "height": 340,
+        "width": 440,
+        "color": 6
+      },
+      "id": "1a1b1c1d-0001-4000-8000-000000000007",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [180, 500]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Trigger Autonomous Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trigger Autonomous Analysis": {
+      "main": [
+        [
+          {
+            "node": "Wait 10 Seconds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 10 Seconds": {
+      "main": [
+        [
+          {
+            "node": "Poll Job Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll Job Status": {
+      "main": [
+        [
+          {
+            "node": "Is Analysis Completed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Analysis Completed?": {
+      "main": [
+        [
+          {
+            "node": "Download Executive PDF",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait 10 Seconds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "contract_id": "odcs_commercial_sales_v3",
+  "domain": "micro_commercial",
+  "primary_keys": ["transaction_id", "customer_id", "order_id", "account_id"],
+  "target_col": "churn_risk",
+  "estimation_columns": ["revenue", "discount_rate", "churn_risk"],
+  "feasibility_rules": [
+    {
+      "column": "revenue",
+      "operator": ">=",
+      "value": 0.0,
+      "rationale": "Exclusion of negative accounting adjustments unrelated to gross transaction volume"
+    },
+    {
+      "column": "discount_rate",
+      "operator": "between",
+      "value": 0.0,
+      "upper_value": 1.0,
+      "rationale": "Theoretical admissible support for commercial discount rate in interval [0, 1]"
+    }
+  ],
+  "outlier_policy": "preserve_tails",
+  "max_target_drift_pct": 15.0,
+  "normalize_column_names": true,
+  "replace_sentinels": true,
+  "human_labels": {
+    "revenue": "Unit Revenue",
+    "discount_rate": "Discount Rate",
+    "churn_risk": "Churn Propensity",
+    "customer_segment": "Customer Segment"
+  }
+}

@@ -1,0 +1,237 @@
+"""
+Contratti di Frontiera e Schemi Pydantic per Data Factory OS (Architettura Modulare).
+Questo package aggrega ed esporta tutti i contratti tipizzati di dominio garantendo
+retrocompatibilità totale per qualsiasi importazione esistente da `worker.contracts`.
+"""
+
+from __future__ import annotations
+
+from worker.contracts.base import (
+    ARCHETYPE_LABELS,
+    ColumnRoleAssignment,
+    ECONOMIC_TERMS_IT,
+    EconomicRole,
+    EconomicSchemaMapping,
+    IdentificationRegime,
+    KNOWN_ACRONYMS,
+    humanize_archetype,
+    humanize_label,
+)
+from worker.contracts.econometrics import (
+    CohortDiDResult,
+    ConcentrationMetrics,
+    HypothesisTestResult,
+    IdentificationGateDiagnostic,
+    LocalRDDResult,
+    MulticollinearityPair,
+    OLSRegressionResult,
+    RegressionCoefficient,
+    SingleSpecificationRun,
+    SpecificationCurveResult,
+    UnivariateStatistic,
+    VIFEntry,
+    WithinGroupDecomposition,
+)
+from worker.contracts.analytics import (
+    CategoryMarginBreakdown,
+    ClusterFeatureProfile,
+    ClusterSegmentMetric,
+    RFMAnalysisResult,
+    RFMSegmentMetric,
+    SupervisedClassificationResult,
+    SupervisedClusterPartition,
+    SupervisedClusteringResult,
+    TimeSeriesAnalysisResult,
+    TimeSeriesDecompositionPoint,
+    UnitEconomicsResult,
+    UnsupervisedClusteringResult,
+)
+from worker.contracts.alignment import (
+    AlignmentAuditReport,
+    ExogenousRequirement,
+    TemporalSpan,
+)
+from worker.contracts.exhibits import EconometricExhibitPlan
+from worker.contracts.dossier import (
+    DynamicKPIItem,
+    EconometricDossier,
+)
+from worker.contracts.cleaning import (
+    AttritionLedger,
+    AttritionStage,
+    CleaningAudit,
+    CleaningDirectives,
+    ColumnHygieneIssue,
+    FeasibilityRule,
+    HygieneDiagnostic,
+    ModelingRecipe,
+    ODCSContract,
+)
+from worker.contracts.reporting import (
+    AnalysisObjective,
+    AudienceEditorialStyle,
+    AudienceProfile,
+    DeliverableSection,
+    DeliverableSpec,
+    RoadmapItem,
+    TableSpec,
+    get_audience_editorial_style,
+)
+from worker.contracts.research import (
+    FalsificationCriterion,
+    OperationalPhase,
+    OperationalTask,
+    QuestionEvaluationResult,
+    QuestionEvaluationVerdict,
+    ResearchExecutionPlan,
+    ResearchProtocol,
+    ResearchProtocolEvaluation,
+    ResearchQuestion,
+    ResearchQuestionType,
+)
+from worker.contracts.facts_manifest import (
+    CoefficientFact,
+    FactsManifest,
+    ModelFactDiagnostics,
+    ModelFactSample,
+    ModelFactSpec,
+)
+from worker.contracts.timeseries_econometrics import (
+    ADFTestSpecResult,
+    ARDLBoundsTestResult,
+    ARMAModelCandidate,
+    EngleGrangerResult,
+    JohansenCointegrationResult,
+    JohansenRankRow,
+    KPSSTestResult,
+    MultivariateTimeSeriesResult,
+    SeriesIntegrationProfile,
+    SpuriousRegressionDiagnostic,
+    UnivariateARMAResult,
+    UnivariateResidualDiagnostics,
+    WalkForwardEvaluationResult,
+)
+from worker.contracts.panel_econometrics import (
+    CrossSectionalDependenceResult,
+    HausmanTestResult,
+    PANICFactorTestResult,
+    PanelEconometricsResult,
+    PanelEstimatorResult,
+    PanelFTestResult,
+    PanelStructureSummary,
+    PanelUnitRootFirstGenResult,
+    PanelUnitRootSecondGenResult,
+    PanelUnitRootUnitResult,
+    SlopeHomogeneityResult,
+)
+
+__all__ = [
+    # Base & Semantics
+    "KNOWN_ACRONYMS",
+    "ARCHETYPE_LABELS",
+    "ECONOMIC_TERMS_IT",
+    "humanize_archetype",
+    "humanize_label",
+    "EconomicRole",
+    "IdentificationRegime",
+    "ColumnRoleAssignment",
+    "EconomicSchemaMapping",
+    # Econometrics
+    "UnivariateStatistic",
+    "ConcentrationMetrics",
+    "HypothesisTestResult",
+    "MulticollinearityPair",
+    "VIFEntry",
+    "RegressionCoefficient",
+    "OLSRegressionResult",
+    "WithinGroupDecomposition",
+    "CohortDiDResult",
+    "LocalRDDResult",
+    "IdentificationGateDiagnostic",
+    "SingleSpecificationRun",
+    "SpecificationCurveResult",
+    # Analytics
+    "RFMSegmentMetric",
+    "RFMAnalysisResult",
+    "TimeSeriesDecompositionPoint",
+    "TimeSeriesAnalysisResult",
+    "CategoryMarginBreakdown",
+    "UnitEconomicsResult",
+    "ClusterFeatureProfile",
+    "ClusterSegmentMetric",
+    "UnsupervisedClusteringResult",
+    "SupervisedClassificationResult",
+    "SupervisedClusterPartition",
+    "SupervisedClusteringResult",
+    # Alignment
+    "TemporalSpan",
+    "ExogenousRequirement",
+    "AlignmentAuditReport",
+    # Exhibits
+    "EconometricExhibitPlan",
+    # Dossier
+    "DynamicKPIItem",
+    "EconometricDossier",
+    # Cleaning & ODCS
+    "FeasibilityRule",
+    "ODCSContract",
+    "AttritionStage",
+    "AttritionLedger",
+    "ColumnHygieneIssue",
+    "HygieneDiagnostic",
+    "CleaningDirectives",
+    "CleaningAudit",
+    "ModelingRecipe",
+    # Reporting
+    "AudienceProfile",
+    "AnalysisObjective",
+    "AudienceEditorialStyle",
+    "get_audience_editorial_style",
+    "TableSpec",
+    "DeliverableSection",
+    "RoadmapItem",
+    "DeliverableSpec",
+    # Research Questions & Protocol
+    "ResearchQuestionType",
+    "FalsificationCriterion",
+    "ResearchQuestion",
+    "ResearchProtocol",
+    "OperationalTask",
+    "OperationalPhase",
+    "ResearchExecutionPlan",
+    "QuestionEvaluationVerdict",
+    "QuestionEvaluationResult",
+    "ResearchProtocolEvaluation",
+    # Facts Manifest
+    "CoefficientFact",
+    "ModelFactSample",
+    "ModelFactDiagnostics",
+    "ModelFactSpec",
+    "FactsManifest",
+    # Time Series Econometrics
+    "ADFTestSpecResult",
+    "KPSSTestResult",
+    "SeriesIntegrationProfile",
+    "ARMAModelCandidate",
+    "UnivariateResidualDiagnostics",
+    "WalkForwardEvaluationResult",
+    "UnivariateARMAResult",
+    "SpuriousRegressionDiagnostic",
+    "EngleGrangerResult",
+    "ARDLBoundsTestResult",
+    "JohansenRankRow",
+    "JohansenCointegrationResult",
+    "MultivariateTimeSeriesResult",
+    # Panel Econometrics
+    "PanelStructureSummary",
+    "PanelEstimatorResult",
+    "PanelFTestResult",
+    "HausmanTestResult",
+    "CrossSectionalDependenceResult",
+    "SlopeHomogeneityResult",
+    "PanelUnitRootUnitResult",
+    "PanelUnitRootFirstGenResult",
+    "PANICFactorTestResult",
+    "PanelUnitRootSecondGenResult",
+    "PanelEconometricsResult",
+]

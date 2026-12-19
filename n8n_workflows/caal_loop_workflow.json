@@ -1,0 +1,368 @@
+{
+  "name": "Data Factory — CAAL Controllable Agentic Loop",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "id": "caal-schedule-trigger",
+      "name": "Schedule Every 15m",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        180,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "caal-analyze",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "caal-webhook-trigger",
+      "name": "Webhook On-Demand",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        180,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "command": "INBOX=\"${DATA_FACTORY_INBOX:-/app/inbox}\"; FILE=$(find \"$INBOX\" -maxdepth 1 -type f \\( -iname \"*.csv\" -o -iname \"*.parquet\" -o -iname \"*.xlsx\" -o -iname \"*.dta\" \\) | head -n 1); if [ -n \"$FILE\" ]; then NAME=$(basename \"$FILE\"); printf '{\"path\":\"%s\",\"name\":\"%s\"}\\n' \"$FILE\" \"$NAME\"; fi"
+      },
+      "id": "caal-scan-inbox",
+      "name": "Scan Container Inbox",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        400,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.stdout }}",
+              "operation": "isNotEmpty"
+            }
+          ]
+        }
+      },
+      "id": "caal-file-detected",
+      "name": "Inbox File Detected?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        620,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nlet csvPath = item.body?.csv_path || '';\nlet datasetName = '';\nlet objective = item.body?.objective || 'Identify dominant patterns, distributive skewness, concentration benchmarks, and actionable drivers.';\nlet lang = item.body?.lang || 'it';\n\nif (!csvPath && item.stdout) {\n  const parsed = JSON.parse(item.stdout);\n  csvPath = parsed.path;\n  datasetName = parsed.name;\n} else if (csvPath) {\n  datasetName = csvPath.split('/').pop().split('\\\\').pop();\n}\n\nreturn [{\n  json: {\n    csvPath,\n    datasetName,\n    objective,\n    lang,\n    attempt: 1,\n    maxAttempts: 2,\n    mode: item.body?.mode || 'decoupled',\n    lastError: null\n  }\n}];"
+      },
+      "id": "caal-init-state",
+      "name": "Init CAAL State",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        860,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.DATA_FACTORY_API_URL || 'http://data-factory-worker:8000' }}/api/v1/analyze",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"csv_path\": \"{{ $json.csvPath }}\",\n  \"objective\": \"{{ $json.objective }}\",\n  \"lang\": \"{{ $json.lang }}\",\n  \"mode\": \"{{ $json.mode }}\",\n  \"dry_run\": false,\n  \"async_mode\": false\n}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "caal-run-analyze",
+      "name": "Run Analysis Step",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        320
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.status }}",
+              "operation": "equals",
+              "value2": "completed"
+            }
+          ]
+        }
+      },
+      "id": "caal-gate-check",
+      "name": "Quality Gate Passed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1340,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $env.DATA_FACTORY_API_URL || 'http://data-factory-worker:8000' }}{{ $json.pdf_url }}",
+        "options": {}
+      },
+      "id": "caal-download-pdf",
+      "name": "Download PDF Deliverable",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1600,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const escalated = $('Escalate to ReAct Loop').isExecuted;\nconst prev = escalated ? $('Escalate to ReAct Loop').last().json : $('Init CAAL State').first().json;\nconst err = $input.first().json.error || $input.first().json.detail || 'Quality gate or execution failure';\n\nreturn [{\n  json: {\n    ...prev,\n    canRetry: prev.attempt < prev.maxAttempts,\n    lastError: err\n  }\n}];"
+      },
+      "id": "caal-eval-retry",
+      "name": "Evaluate Retry State",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1520,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.canRetry }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "caal-can-retry",
+      "name": "Retry Budget Available?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1740,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const prev = $input.first().json;\n\nreturn [{\n  json: {\n    ...prev,\n    attempt: prev.attempt + 1,\n    mode: 'react',\n    objective: `${prev.objective} (Recovery attempt: fix previous failure -> ${prev.lastError})`\n  }\n}];"
+      },
+      "id": "caal-escalate-react",
+      "name": "Escalate to ReAct Loop",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "options": {}
+      },
+      "id": "caal-human-checkpoint",
+      "name": "CAAL Checkpoint (Pause on Exception)",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1860,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const prev = $('Init CAAL State').first().json;\nconst override = $input.first().json.body || {};\n\nreturn [{\n  json: {\n    ...prev,\n    csvPath: override.csv_path || prev.csvPath,\n    objective: override.objective || prev.objective,\n    mode: override.mode || 'decoupled',\n    attempt: 1\n  }\n}];"
+      },
+      "id": "caal-apply-resume",
+      "name": "Apply Human Override",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2100,
+        560
+      ]
+    }
+  ],
+  "connections": {
+    "Schedule Every 15m": {
+      "main": [
+        [
+          {
+            "node": "Scan Container Inbox",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook On-Demand": {
+      "main": [
+        [
+          {
+            "node": "Init CAAL State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scan Container Inbox": {
+      "main": [
+        [
+          {
+            "node": "Inbox File Detected?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inbox File Detected?": {
+      "main": [
+        [
+          {
+            "node": "Init CAAL State",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Init CAAL State": {
+      "main": [
+        [
+          {
+            "node": "Run Analysis Step",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Analysis Step": {
+      "main": [
+        [
+          {
+            "node": "Quality Gate Passed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Quality Gate Passed?": {
+      "main": [
+        [
+          {
+            "node": "Download PDF Deliverable",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Evaluate Retry State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate Retry State": {
+      "main": [
+        [
+          {
+            "node": "Retry Budget Available?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retry Budget Available?": {
+      "main": [
+        [
+          {
+            "node": "Escalate to ReAct Loop",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "CAAL Checkpoint (Pause on Exception)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escalate to ReAct Loop": {
+      "main": [
+        [
+          {
+            "node": "Run Analysis Step",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CAAL Checkpoint (Pause on Exception)": {
+      "main": [
+        [
+          {
+            "node": "Apply Human Override",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply Human Override": {
+      "main": [
+        [
+          {
+            "node": "Run Analysis Step",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "version": "1.0.0",
+  "colors": {
+    "navy_primary": "#00205B",
+    "navy_secondary": "#1E3A8A",
+    "cobalt_mid": "#2563EB",
+    "amber_accent": "#D97706",
+    "crimson_alert": "#BE123C",
+    "slate_muted": "#64748B",
+    "slate_light": "#94A3B8",
+    "grid_subtle": "#E2E8F0",
+    "grid_faint": "#F1F5F9",
+    "text_ink": "#0F172A",
+    "text_body": "#1E293B",
+    "text_secondary": "#334155",
+    "bg_subtle": "#F8FAFC",
+    "bg_strip": "#FAFCFE"
+  },
+  "typography": {
+    "heading_font": "EB Garamond",
+    "body_font": "Inter",
+    "title_size_pt": 21.0,
+    "section_header_size_pt": 14.0,
+    "subsection_header_size_pt": 11.5,
+    "body_size_pt": 10.0,
+    "body_line_height": 1.42,
+    "table_size_pt": 8.8,
+    "chart_base_size_pt": 9.5
+  },
+  "layout": {
+    "page_size": "A4",
+    "margin_top_mm": 16,
+    "margin_bottom_mm": 16,
+    "margin_left_mm": 18,
+    "margin_right_mm": 18,
+    "table_max_cols": 6,
+    "chart_max_height_mm": 72,
+    "dpi_raster": 300
+  }
+}

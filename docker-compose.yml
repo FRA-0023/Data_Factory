@@ -1,0 +1,214 @@
+services:
+  worker-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    image: ghcr.io/fra-0023/data-factory:latest
+    container_name: data-factory-worker
+    restart: unless-stopped
+    shm_size: "256mb"
+    ports:
+      - "8000:8000"
+    environment:
+      - LLM_MODEL=${LLM_MODEL:-gemini-2.5-flash}
+      - DATA_FACTORY_AUTHOR=${DATA_FACTORY_AUTHOR:-Quantitative Advisory}
+      - DATA_FACTORY_API_KEY=${DATA_FACTORY_API_KEY:-}
+      - DATA_FACTORY_CORS_ORIGINS=${DATA_FACTORY_CORS_ORIGINS:-http://localhost:8000,http://127.0.0.1:8000}
+      - DATA_FACTORY_ALLOW_PRIVATE_WEBHOOKS=${DATA_FACTORY_ALLOW_PRIVATE_WEBHOOKS:-0}
+      - PDF_BROWSER_PATH=/usr/bin/chromium
+      - WORKSPACE_ROOT=/app
+      - DATA_FACTORY_CONTAINER=1
+      - DATA_FACTORY_INBOX=/app/inbox
+      - DATA_FACTORY_ALLOWED_DATA_DIRS=${DATA_FACTORY_ALLOWED_DATA_DIRS:-/app/projects}
+      - DATA_FACTORY_EXTERNAL_WORKER=${DATA_FACTORY_EXTERNAL_WORKER:-1}
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - ./results:/app/results
+      - ./data:/app/data
+      - ./domain_contracts:/app/domain_contracts
+      - ${HOST_INBOX_DIR:-./inbox}:/app/inbox
+      - ${HOST_PROJECTS_DIR:-./data}:/app/projects:ro
+    networks:
+      - data-factory-net
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 4096M
+        reservations:
+          memory: 512M
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  batch-inbox:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    image: ghcr.io/fra-0023/data-factory:latest
+    container_name: data-factory-batch
+    profiles: ["batch"]
+    restart: "no"
+    shm_size: "256mb"
+    environment:
+      - LLM_MODEL=${LLM_MODEL:-gemini-2.5-flash}
+      - DATA_FACTORY_AUTHOR=${DATA_FACTORY_AUTHOR:-Quantitative Advisory}
+      - DATA_FACTORY_API_KEY=${DATA_FACTORY_API_KEY:-}
+      - DATA_FACTORY_CORS_ORIGINS=${DATA_FACTORY_CORS_ORIGINS:-http://localhost:8000,http://127.0.0.1:8000}
+      - DATA_FACTORY_ALLOW_PRIVATE_WEBHOOKS=${DATA_FACTORY_ALLOW_PRIVATE_WEBHOOKS:-0}
+      - PDF_BROWSER_PATH=/usr/bin/chromium
+      - WORKSPACE_ROOT=/app
+      - DATA_FACTORY_CONTAINER=1
+      - DATA_FACTORY_INBOX=/app/inbox
+      - DATA_FACTORY_ALLOWED_DATA_DIRS=${DATA_FACTORY_ALLOWED_DATA_DIRS:-/app/projects}
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - ./results:/app/results
+      - ./data:/app/data
+      - ./domain_contracts:/app/domain_contracts
+      - ${HOST_INBOX_DIR:-./inbox}:/app/inbox
+      - ${HOST_PROJECTS_DIR:-./data}:/app/projects:ro
+    networks:
+      - data-factory-net
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 4096M
+        reservations:
+          memory: 512M
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    command: ["python", "-m", "worker.process_inbox"]
+
+  job-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    image: ghcr.io/fra-0023/data-factory:latest
+    container_name: data-factory-job-worker
+    restart: unless-stopped
+    shm_size: "256mb"
+    environment:
+      - LLM_MODEL=${LLM_MODEL:-gemini-2.5-flash}
+      - DATA_FACTORY_AUTHOR=${DATA_FACTORY_AUTHOR:-Quantitative Advisory}
+      - DATA_FACTORY_ALLOW_PRIVATE_WEBHOOKS=${DATA_FACTORY_ALLOW_PRIVATE_WEBHOOKS:-0}
+      - PDF_BROWSER_PATH=/usr/bin/chromium
+      - WORKSPACE_ROOT=/app
+      - DATA_FACTORY_CONTAINER=1
+      - DATA_FACTORY_INBOX=/app/inbox
+      - DATA_FACTORY_ALLOWED_DATA_DIRS=${DATA_FACTORY_ALLOWED_DATA_DIRS:-/app/projects}
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - ./results:/app/results
+      - ./data:/app/data
+      - ./domain_contracts:/app/domain_contracts
+      - ${HOST_INBOX_DIR:-./inbox}:/app/inbox
+      - ${HOST_PROJECTS_DIR:-./data}:/app/projects:ro
+    depends_on:
+      worker-api:
+        condition: service_healthy
+    networks:
+      - data-factory-net
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 4096M
+        reservations:
+          memory: 512M
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    command: ["python", "-m", "worker.job_worker"]
+
+  cli:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    image: ghcr.io/fra-0023/data-factory:latest
+    container_name: data-factory-cli
+    profiles: ["cli"]
+    restart: "no"
+    shm_size: "256mb"
+    environment:
+      - LLM_MODEL=${LLM_MODEL:-gemini-2.5-flash}
+      - PDF_BROWSER_PATH=/usr/bin/chromium
+      - WORKSPACE_ROOT=/app
+      - DATA_FACTORY_CONTAINER=1
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - ./results:/app/results
+      - ./data:/app/data
+      - ./domain_contracts:/app/domain_contracts
+    networks:
+      - data-factory-net
+    entrypoint: ["python", "-m", "worker.factory_cli"]
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    container_name: data-factory-n8n
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    environment:
+      - TZ=Europe/Rome
+      - GENERIC_TIMEZONE=Europe/Rome
+      - N8N_HOST=localhost
+      - N8N_PORT=5678
+      - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true
+      - DATA_FACTORY_API_URL=http://data-factory-worker:8000
+      - DATA_FACTORY_INBOX=/app/inbox
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ${HOST_INBOX_DIR:-./inbox}:/app/inbox:ro
+      - ./n8n_workflows:/home/node/workflows:ro
+    depends_on:
+      worker-api:
+        condition: service_healthy
+    networks:
+      - data-factory-net
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1024M
+        reservations:
+          memory: 256M
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  n8n_data:
+
+networks:
+  data-factory-net:
+    driver: bridge

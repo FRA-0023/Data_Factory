@@ -1,0 +1,147 @@
+{
+  "name": "Data Factory — Scheduled Weekly Executive Batch",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * 1"
+            }
+          ]
+        }
+      },
+      "id": "cron-weekly-monday",
+      "name": "Every Monday 08:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [\n  {\n    json: {\n      dataset_name: 'sample_sales',\n      csv_path: 'data/sample_sales.csv',\n      objective: 'Audit settimanale performance commerciali, concentrazione del margine ed elasticita sconti',\n      lang: 'it'\n    }\n  }\n];"
+      },
+      "id": "list-monitored-datasets",
+      "name": "Monitored Datasets List",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "split-datasets-batch",
+      "name": "Loop Over Datasets",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.DATA_FACTORY_API_URL || 'http://localhost:8000' }}/api/v1/analyze",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"csv_path\": \"{{ $json.csv_path }}\",\n  \"objective\": \"{{ $json.objective }}\",\n  \"author\": \"Quantitative Advisory\",\n  \"lang\": \"{{ $json.lang }}\",\n  \"dry_run\": false,\n  \"async_mode\": false\n}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "execute-batch-analysis",
+      "name": "Execute /api/v1/analyze",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "=🗓️ *Data Factory OS — Batch Settimanale Concluso*\n\n*Dataset:* `{{ $('split-datasets-batch').first().json.dataset_name }}`\n*Report Generato:* `{{ $json.report_id }}`\n*Stato:* {{ $json.status }}\n*Percorso Deliverable:* `{{ $json.pdf_path }}`\n\nIl memo esecutivo è stato archiviato e verificato deterministamente.",
+        "additionalFields": {}
+      },
+      "id": "notify-weekly-completion",
+      "name": "Notify Weekly Completion",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1100,
+        220
+      ]
+    }
+  ],
+  "connections": {
+    "Every Monday 08:00": {
+      "main": [
+        [
+          {
+            "node": "Monitored Datasets List",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Monitored Datasets List": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Datasets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Datasets": {
+      "main": [
+        [
+          {
+            "node": "Execute /api/v1/analyze",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute /api/v1/analyze": {
+      "main": [
+        [
+          {
+            "node": "Notify Weekly Completion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify Weekly Completion": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Datasets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

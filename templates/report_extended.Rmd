@@ -1,0 +1,118 @@
+---
+title: "`r params$report_title`"
+author: "`r if (nzchar(trimws(params$author_role))) paste0(params$author, ' | ', params$author_role) else params$author`"
+date: "`r format(Sys.Date(), '%Y-%m-%d')`"
+output:
+  pdf_document:
+    toc: true
+    toc_depth: 2
+    number_sections: true
+    latex_engine: xelatex
+    keep_tex: false
+  html_document:
+    toc: true
+    toc_depth: 2
+    number_sections: true
+    theme: flatly
+    code_folding: hide
+geometry: "top=16mm,bottom=16mm,left=18mm,right=18mm"
+header-includes:
+  - \usepackage{booktabs}
+  - \usepackage{xcolor}
+  - \usepackage{threeparttable}
+  - \definecolor{NavyPrimary}{HTML}{00205B}
+  - \definecolor{AmberAccent}{HTML}{D97706}
+  - \definecolor{CrimsonAlert}{HTML}{BE123C}
+  - \definecolor{SlateMuted}{HTML}{64748B}
+  - \usepackage{hyperref}
+  - \hypersetup{colorlinks=true,linkcolor=NavyPrimary,urlcolor=NavyPrimary,citecolor=NavyPrimary}
+params:
+  report_title: "Quantitative Analysis & Econometric Dossier"
+  author: "Quantitative Advisory"
+  author_role: ""
+  dossier_path: "dossier.json"
+  attrition_path: "table1_sample_attrition.csv"
+  lang: "en"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = FALSE,
+  warning = FALSE,
+  message = FALSE,
+  cache = TRUE,
+  cache.lazy = FALSE,
+  cache.extra = list(
+    params,
+    if (file.exists(params$dossier_path)) file.info(params$dossier_path)$mtime else NULL,
+    if (file.exists(params$attrition_path)) file.info(params$attrition_path)$mtime else NULL
+  ),
+  fig.align = "center",
+  fig.width = 8.2,
+  fig.height = 4.0,
+  dpi = 300
+)
+
+helper_candidates <- c(
+  file.path("templates", "r_report_helpers.R"),
+  file.path("..", "templates", "r_report_helpers.R"),
+  file.path("r_report_helpers.R")
+)
+helper_file <- Filter(file.exists, helper_candidates)[[1]]
+source(helper_file)
+
+dossier <- load_factory_dossier(params$dossier_path)
+lang_code <- params$lang
+kpi_df <- extract_kpi_table(dossier, lang = lang_code)
+attrition_df <- read_attrition_ledger(params$attrition_path, lang = lang_code)
+univ_df <- extract_univariate_table(dossier, lang = lang_code)
+
+n_rows_fmt <- format_counts_locale(as.numeric(dossier$total_rows %||% 0), lang = lang_code)
+n_cols_fmt <- format_counts_locale(as.numeric(dossier$total_cols %||% 0), lang = lang_code)
+regime_label <- as.character(dossier$identification_regime %||% "descriptive_associative")
+```
+
+# Executive Summary & Empirical Scope
+
+This extended report is compiled directly from deterministic metrics serialized by the Data Factory computational engine. The analyzed sample encompasses `r n_rows_fmt` observations across `r n_cols_fmt` schema variables under identification regime `r regime_label`. All tabular statistics and graphical exhibits inherit the shared Oxford Navy (`#00205B`), Warm Amber (`#D97706`), and Deep Crimson (`#BE123C`) visual contract.
+
+```{r kpi_summary_table}
+render_booktabs_table(
+  kpi_df,
+  caption = "Core Econometric Key Performance Indicators",
+  note = "Metrics are consumed directly from the validated EconometricDossier JSON contract."
+)
+```
+
+# Sample Construction & Attrition Ledger
+
+```{r attrition_section_table}
+if (!is.null(attrition_df)) {
+  render_booktabs_table(
+    attrition_df,
+    caption = "Sample Attrition Across Deterministic ODCS Gates",
+    note = "Counts formatted with uniform locale separators; selection drift bounded per contract specification."
+  )
+}
+```
+
+# Distributional Diagnostics
+
+```{r skewness_chart, fig.cap="Distributional Skewness Across Core Quantitative Variables"}
+plot_obj <- plot_univariate_skewness_r(dossier, lang = lang_code)
+if (!is.null(plot_obj)) {
+  print(plot_obj)
+}
+```
+
+As illustrated in Figure 1, variables exhibiting high right-tail concentration warrant median-anchored summary reporting and robust specification checks.
+
+```{r univariate_summary_table}
+if (!is.null(univ_df)) {
+  render_booktabs_table(
+    univ_df,
+    caption = "Univariate Distributional Statistics",
+    note = "Estimates computed deterministically prior to narrative compilation."
+  )
+}
+```

@@ -1,0 +1,106 @@
+---
+title: "Quantitative Analysis & Econometric Dossier"
+author: "Quantitative Advisory"
+date: today
+brand: _brand.yml
+toc: true
+toc-depth: 2
+number-sections: true
+params:
+  report_title: "Quantitative Analysis & Econometric Dossier"
+  author: "Quantitative Advisory"
+  author_role: ""
+  dossier_path: "dossier.json"
+  attrition_path: "table1_sample_attrition.csv"
+  lang: "en"
+format:
+  pdf:
+    documentclass: article
+    papersize: a4
+    geometry:
+      - top=16mm
+      - bottom=16mm
+      - left=18mm
+      - right=18mm
+    colorlinks: true
+    linkcolor: "#00205B"
+    urlcolor: "#00205B"
+    include-in-header:
+      text: |
+        \usepackage{booktabs}
+        \usepackage{threeparttable}
+  html:
+    code-fold: true
+    embed-resources: true
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r}
+helper_candidates <- c(
+  file.path("templates", "r_report_helpers.R"),
+  file.path("..", "templates", "r_report_helpers.R"),
+  file.path("r_report_helpers.R")
+)
+helper_file <- Filter(file.exists, helper_candidates)[[1]]
+source(helper_file)
+
+dossier <- load_factory_dossier(params$dossier_path)
+lang_code <- params$lang
+kpi_df <- extract_kpi_table(dossier, lang = lang_code)
+attrition_df <- read_attrition_ledger(params$attrition_path, lang = lang_code)
+univ_df <- extract_univariate_table(dossier, lang = lang_code)
+
+n_rows_fmt <- format_counts_locale(as.numeric(dossier$total_rows %||% 0), lang = lang_code)
+n_cols_fmt <- format_counts_locale(as.numeric(dossier$total_cols %||% 0), lang = lang_code)
+regime_label <- as.character(dossier$identification_regime %||% "descriptive_associative")
+```
+
+# Executive Summary & Empirical Scope
+
+This Quarto deliverable consumes the deterministic `EconometricDossier` contract (`r n_rows_fmt` observations across `r n_cols_fmt` variables; identification regime `r regime_label`) without duplicating statistical computation.
+
+```{r}
+render_booktabs_table(
+  kpi_df,
+  caption = "Core Econometric Key Performance Indicators",
+  note = "Metrics read from validated EconometricDossier JSON."
+)
+```
+
+# Sample Construction & Attrition Ledger
+
+```{r}
+if (!is.null(attrition_df)) {
+  render_booktabs_table(
+    attrition_df,
+    caption = "Sample Attrition Across ODCS Stages",
+    note = "Uniform locale separators enforced across all count columns."
+  )
+}
+```
+
+# Distributional Diagnostics
+
+```{r}
+#| label: fig-skewness
+#| fig-cap: "Distributional Skewness Across Core Quantitative Variables"
+plot_obj <- plot_univariate_skewness_r(dossier, lang = lang_code)
+if (!is.null(plot_obj)) {
+  print(plot_obj)
+}
+```
+
+As shown in @fig-skewness, asymmetric distributions require median-based benchmarks alongside robust standard errors.
+
+```{r}
+if (!is.null(univ_df)) {
+  render_booktabs_table(
+    univ_df,
+    caption = "Univariate Distributional Statistics",
+    note = "Deterministic summary metrics from EconometricDossier."
+  )
+}
+```

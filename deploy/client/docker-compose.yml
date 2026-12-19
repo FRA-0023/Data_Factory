@@ -1,0 +1,107 @@
+services:
+  worker-api:
+    image: ghcr.io/fra-0023/data-factory:latest
+    pull_policy: ${DF_PULL_POLICY:-always}
+    container_name: data-factory-worker
+    restart: unless-stopped
+    shm_size: "256mb"
+    ports:
+      - "8000:8000"
+    environment:
+      - LLM_MODEL=${LLM_MODEL:-gemini-2.5-flash}
+      - PDF_BROWSER_PATH=/usr/bin/chromium
+      - WORKSPACE_ROOT=/app
+      - DATA_FACTORY_CONTAINER=1
+      - DATA_FACTORY_INBOX=/app/inbox
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - ./results:/app/results
+      - ./data:/app/data
+      - ./domain_contracts:/app/domain_contracts
+      - ./inbox:/app/inbox
+    networks:
+      - data-factory-net
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 4096M
+        reservations:
+          memory: 512M
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  batch-inbox:
+    image: ghcr.io/fra-0023/data-factory:latest
+    pull_policy: ${DF_PULL_POLICY:-always}
+    container_name: data-factory-batch
+    profiles: ["batch"]
+    restart: "no"
+    shm_size: "256mb"
+    environment:
+      - LLM_MODEL=${LLM_MODEL:-gemini-2.5-flash}
+      - PDF_BROWSER_PATH=/usr/bin/chromium
+      - WORKSPACE_ROOT=/app
+      - DATA_FACTORY_CONTAINER=1
+      - DATA_FACTORY_INBOX=/app/inbox
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - ./results:/app/results
+      - ./data:/app/data
+      - ./domain_contracts:/app/domain_contracts
+      - ./inbox:/app/inbox
+    networks:
+      - data-factory-net
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 4096M
+        reservations:
+          memory: 512M
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    command: ["python", "-m", "worker.process_inbox"]
+
+  cli:
+    image: ghcr.io/fra-0023/data-factory:latest
+    pull_policy: ${DF_PULL_POLICY:-always}
+    container_name: data-factory-cli
+    profiles: ["cli"]
+    restart: "no"
+    shm_size: "256mb"
+    environment:
+      - LLM_MODEL=${LLM_MODEL:-gemini-2.5-flash}
+      - PDF_BROWSER_PATH=/usr/bin/chromium
+      - WORKSPACE_ROOT=/app
+      - DATA_FACTORY_CONTAINER=1
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - ./results:/app/results
+      - ./data:/app/data
+      - ./domain_contracts:/app/domain_contracts
+    networks:
+      - data-factory-net
+    entrypoint: ["python", "-m", "worker.factory_cli"]
+
+networks:
+  data-factory-net:
+    driver: bridge

@@ -1,0 +1,110 @@
+{
+  "name": "Data Factory — Webhook API Orchestrator",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "data-factory-analyze",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-trigger",
+      "name": "Webhook Inbound",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        220,
+        300
+      ],
+      "webhookId": "df-orchestrator-inbound"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || $input.first().json;\nconst csvPath = body.csv_path || 'data/sample_sales.csv';\nconst objective = body.objective || 'Analisi econometrica e segmentazione delle performance commerciali';\nconst lang = body.lang || 'it';\nconst author = body.author || 'Quantitative Advisory';\nconst asyncMode = Boolean(body.async_mode);\n\nreturn [{\n  json: {\n    csv_path: csvPath,\n    objective: objective,\n    lang: lang,\n    author: author,\n    async_mode: asyncMode,\n    dry_run: false\n  }\n}];"
+      },
+      "id": "prepare-api-payload",
+      "name": "Prepare API Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.DATA_FACTORY_API_URL || 'http://localhost:8000' }}/api/v1/analyze",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "call-worker-api",
+      "name": "Call Worker /api/v1/analyze",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"status\": \"{{ $json.status }}\",\n  \"job_id\": \"{{ $json.job_id }}\",\n  \"report_id\": \"{{ $json.report_id }}\",\n  \"pdf_path\": \"{{ $json.pdf_path }}\",\n  \"deliverable_url\": \"{{ ($env.DATA_FACTORY_API_URL || 'http://localhost:8000') + '/api/v1/deliverables/' + ($json.pdf_path ? $json.pdf_path.split('\\\\').pop().split('/').pop() : '') }}\",\n  \"error\": \"{{ $json.error || '' }}\"\n}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "respond-webhook",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook Inbound": {
+      "main": [
+        [
+          {
+            "node": "Prepare API Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare API Payload": {
+      "main": [
+        [
+          {
+            "node": "Call Worker /api/v1/analyze",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Worker /api/v1/analyze": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

@@ -1,0 +1,35 @@
+meta:
+  name: Data Factory OS
+  description: Shared design tokens synchronized from worker/contracts/design_tokens.json
+
+color:
+  palette:
+    navy: "#00205B"
+    navy-secondary: "#1E3A8A"
+    cobalt: "#2563EB"
+    amber: "#D97706"
+    crimson: "#BE123C"
+    slate: "#64748B"
+    slate-light: "#94A3B8"
+    ink: "#0F172A"
+    body: "#1E293B"
+    grid: "#E2E8F0"
+    subtle-bg: "#F8FAFC"
+  foreground: body
+  background: "#FFFFFF"
+  primary: navy
+  secondary: slate
+  danger: crimson
+  warning: amber
+
+typography:
+  headings:
+    family: EB Garamond
+    weight: 700
+    color: navy
+  base:
+    family: Inter
+    size: 10pt
+    line-height: 1.42
+  monospace:
+    size: 8.8pt

@@ -1,0 +1,225 @@
+{
+  "name": "Data Factory — Inbox Watcher & Executive Delivery",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "id": "trigger-schedule",
+      "name": "Schedule Every 15m",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "command": "INBOX=\"${DATA_FACTORY_INBOX:-/app/inbox}\"; FILE=$(find \"$INBOX\" -maxdepth 1 -type f \\( -iname \"*.csv\" -o -iname \"*.parquet\" -o -iname \"*.xlsx\" -o -iname \"*.dta\" \\) | head -n 1); if [ -n \"$FILE\" ]; then NAME=$(basename \"$FILE\"); printf '{\"path\":\"%s\",\"name\":\"%s\"}\\n' \"$FILE\" \"$NAME\"; fi"
+      },
+      "id": "node-scan-inbox",
+      "name": "Scan Desktop Inbox",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        420,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.stdout }}",
+              "operation": "isNotEmpty"
+            }
+          ]
+        }
+      },
+      "id": "check-dataset-present",
+      "name": "File Detected?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        640,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json.stdout;\nif (!raw || raw.trim() === '') {\n  return [];\n}\nconst parsed = JSON.parse(raw);\nreturn [{ json: {\n  datasetPath: parsed.path,\n  datasetName: parsed.name\n}}];"
+      },
+      "id": "parse-file-info",
+      "name": "Parse File Info",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        860,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.DATA_FACTORY_API_URL || 'http://localhost:8000' }}/api/v1/analyze",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"csv_path\": \"{{ $json.datasetPath }}\",\n  \"objective\": \"Esegui analisi econometrica completa con segmentazione RFM, decomposizione temporale e margini unitari\",\n  \"author\": \"Quantitative Advisory\",\n  \"lang\": \"it\",\n  \"dry_run\": false,\n  \"async_mode\": false\n}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "invoke-data-factory",
+      "name": "POST /api/v1/analyze",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1080,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.status }}",
+              "operation": "equals",
+              "value2": "completed"
+            }
+          ]
+        }
+      },
+      "id": "check-analysis-success",
+      "name": "Analysis Succeeded?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $env.DATA_FACTORY_API_URL || 'http://localhost:8000' }}/api/v1/deliverables/{{ $json.pdf_path.split('\\\\').pop().split('/').pop() }}",
+        "options": {}
+      },
+      "id": "download-pdf",
+      "name": "Download PDF Deliverable",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1520,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "=📊 *Data Factory OS — Deliverable Esecutivo Pronto*\n\n*Dataset:* `{{ $('parse-file-info').first().json.datasetName }}`\n*Report ID:* `{{ $('invoke-data-factory').first().json.report_id }}`\n*Stato:* Completato con verifica Quality Gate vettoriale.\n\nIl PDF esecutivo vettoriale è allegato al presente messaggio.",
+        "additionalFields": {}
+      },
+      "id": "notify-telegram",
+      "name": "Notify Telegram Channel",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1740,
+        140
+      ]
+    }
+  ],
+  "connections": {
+    "Schedule Every 15m": {
+      "main": [
+        [
+          {
+            "node": "Scan Desktop Inbox",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scan Desktop Inbox": {
+      "main": [
+        [
+          {
+            "node": "File Detected?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "File Detected?": {
+      "main": [
+        [
+          {
+            "node": "Parse File Info",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Parse File Info": {
+      "main": [
+        [
+          {
+            "node": "POST /api/v1/analyze",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST /api/v1/analyze": {
+      "main": [
+        [
+          {
+            "node": "Analysis Succeeded?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analysis Succeeded?": {
+      "main": [
+        [
+          {
+            "node": "Download PDF Deliverable",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Download PDF Deliverable": {
+      "main": [
+        [
+          {
+            "node": "Notify Telegram Channel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

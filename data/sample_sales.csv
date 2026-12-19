@@ -1,0 +1,301 @@
+transaction_id,date,customer_segment,region,product_category,revenue,discount_rate,churn_risk
+TX-0001,2026-02-28,Consumer,APAC,Cloud Software,260.81,0.09,0
+TX-0002,2026-01-27,SMB,EMEA,Cloud Software,1740.15,0.15,0
+TX-0003,2026-05-10,Enterprise,APAC,Professional Services,16809.94,0.09,0
+TX-0004,2026-06-13,Consumer,APAC,Cloud Software,374.62,0.11,1
+TX-0005,2026-01-24,Enterprise,NA,Cloud Software,33208.31,0.17,0
+TX-0006,2026-06-28,SMB,EMEA,Hardware,3409.16,0.25,0
+TX-0007,2026-02-17,Enterprise,EMEA,Cloud Software,21237.98,0.2,0
+TX-0008,2026-06-16,Consumer,NA,Hardware,402.03,0.33,1
+TX-0009,2026-04-15,Consumer,APAC,Professional Services,622.11,0.24,1
+TX-0010,2026-06-11,SMB,APAC,Hardware,4495.81,0.07,0
+TX-0011,2026-06-16,SMB,NA,Cloud Software,2538.31,0.02,0
+TX-0012,2026-05-28,Consumer,APAC,Hardware,407.03,0.11,1
+TX-0013,2026-08-12,SMB,NA,Professional Services,2348.23,0.3,1
+TX-0014,2026-02-22,Consumer,EMEA,Cloud Software,593.69,0.32,0
+TX-0015,2026-02-27,SMB,APAC,Hardware,1868.71,0.17,0
+TX-0016,2026-05-26,Consumer,NA,Professional Services,159.14,0.17,0
+TX-0017,2026-04-14,Consumer,EMEA,Professional Services,1122.11,0.12,0
+TX-0018,2026-06-25,SMB,APAC,Cloud Software,10204.89,0.28,0
+TX-0019,2026-02-12,Enterprise,NA,Hardware,9105.75,0.1,0
+TX-0020,2026-03-18,Consumer,APAC,Cloud Software,825.86,0.05,0
+TX-0021,2026-04-19,SMB,NA,Professional Services,11003.1,0.28,0
+TX-0022,2026-04-17,SMB,APAC,Professional Services,2402.44,0.27,0
+TX-0023,2026-01-12,Enterprise,APAC,Cloud Software,17108.91,0.17,0
+TX-0024,2026-04-18,Consumer,EMEA,Cloud Software,134.89,0.01,0
+TX-0025,2026-08-17,Consumer,APAC,Cloud Software,170.96,0.37,0
+TX-0026,2026-07-24,Consumer,EMEA,Hardware,149.54,0.26,0
+TX-0027,2026-06-13,Consumer,APAC,Cloud Software,629.87,0.26,1
+TX-0028,2026-05-24,SMB,APAC,Cloud Software,2785.96,0.13,0
+TX-0029,2026-01-12,SMB,NA,Cloud Software,5951.13,0.26,1
+TX-0030,2026-01-15,Consumer,EMEA,Cloud Software,360.79,0.19,0
+TX-0031,2026-08-14,SMB,NA,Hardware,8832.15,0.24,1
+TX-0032,2026-06-11,Enterprise,EMEA,Cloud Software,17983.26,0.16,0
+TX-0033,2026-01-26,Enterprise,APAC,Hardware,42771.45,0.16,0
+TX-0034,2026-04-22,Enterprise,EMEA,Cloud Software,18559.32,0.19,0
+TX-0035,2026-02-23,Enterprise,EMEA,Professional Services,17973.95,0.06,0
+TX-0036,2026-06-17,Consumer,APAC,Professional Services,290.17,0.1,0
+TX-0037,2026-02-10,SMB,APAC,Cloud Software,4111.15,0.14,0
+TX-0038,2026-05-14,SMB,EMEA,Professional Services,1228.25,0.06,0
+TX-0039,2026-05-26,Consumer,EMEA,Cloud Software,330.64,0.06,0
+TX-0040,2026-03-18,Enterprise,NA,Professional Services,45270.0,0.07,0
+TX-0041,2026-04-20,Enterprise,APAC,Cloud Software,17085.46,0.1,0
+TX-0042,2026-01-12,SMB,NA,Professional Services,3112.07,0.08,0
+TX-0043,2026-05-15,Consumer,EMEA,Hardware,101.78,0.31,0
+TX-0044,2026-03-27,Consumer,APAC,Professional Services,379.03,0.0,1
+TX-0045,2026-01-19,Enterprise,APAC,Hardware,17062.02,0.14,0
+TX-0046,2026-02-21,SMB,NA,Cloud Software,1707.46,0.07,0
+TX-0047,2026-03-15,Consumer,APAC,Hardware,792.1,0.37,1
+TX-0048,2026-04-18,Consumer,EMEA,Cloud Software,766.97,0.13,0
+TX-0049,2026-08-17,Enterprise,EMEA,Professional Services,12232.16,0.06,0
+TX-0050,2026-01-16,Enterprise,NA,Hardware,10461.77,0.21,1
+TX-0051,2026-07-27,SMB,EMEA,Hardware,11223.68,0.08,0
+TX-0052,2026-05-11,SMB,EMEA,Cloud Software,7287.65,0.08,0
+TX-0053,2026-02-22,Enterprise,NA,Hardware,24559.39,0.11,0
+TX-0054,2026-04-21,Consumer,NA,Cloud Software,122.7,0.17,0
+TX-0055,2026-05-26,SMB,NA,Professional Services,3927.77,0.2,1
+TX-0056,2026-03-16,SMB,NA,Hardware,2544.5,0.09,0
+TX-0057,2026-05-22,SMB,APAC,Hardware,5136.58,0.05,0
+TX-0058,2026-06-24,SMB,NA,Cloud Software,2014.46,0.13,0
+TX-0059,2026-03-12,SMB,EMEA,Professional Services,3147.25,0.24,0
+TX-0060,2026-04-19,SMB,APAC,Professional Services,3896.92,0.03,0
+TX-0061,2026-08-12,SMB,EMEA,Cloud Software,1074.19,0.07,0
+TX-0062,2026-04-14,SMB,APAC,Professional Services,1648.64,0.21,0
+TX-0063,2026-08-11,Consumer,EMEA,Cloud Software,853.49,0.09,0
+TX-0064,2026-06-24,SMB,NA,Cloud Software,1429.32,0.14,0
+TX-0065,2026-03-25,Consumer,APAC,Professional Services,378.21,0.36,0
+TX-0066,2026-04-18,SMB,APAC,Cloud Software,1974.33,0.23,0
+TX-0067,2026-02-14,SMB,NA,Professional Services,1801.65,0.1,0
+TX-0068,2026-07-23,Enterprise,APAC,Hardware,7487.37,0.09,0
+TX-0069,2026-01-28,SMB,NA,Hardware,1192.87,0.25,1
+TX-0070,2026-07-27,SMB,NA,Cloud Software,2064.08,0.12,0
+TX-0071,2026-08-10,Consumer,APAC,Professional Services,1240.47,0.2,0
+TX-0072,2026-03-27,SMB,APAC,Professional Services,5800.58,0.22,0
+TX-0073,2026-07-14,Enterprise,APAC,Hardware,17465.19,0.06,0
+TX-0074,2026-06-22,Consumer,EMEA,Cloud Software,250.66,0.13,0
+TX-0075,2026-01-21,SMB,NA,Hardware,6403.81,0.14,0
+TX-0076,2026-04-16,SMB,APAC,Cloud Software,1123.27,0.01,0
+TX-0077,2026-04-24,Consumer,EMEA,Professional Services,236.26,0.19,1
+TX-0078,2026-03-19,Consumer,EMEA,Hardware,565.57,0.39,0
+TX-0079,2026-04-12,Enterprise,NA,Cloud Software,17863.14,0.23,0
+TX-0080,2026-02-28,SMB,EMEA,Professional Services,1322.43,0.23,0
+TX-0081,2026-06-10,Consumer,APAC,Hardware,379.64,0.15,0
+TX-0082,2026-08-14,Consumer,EMEA,Hardware,384.16,0.14,0
+TX-0083,2026-08-24,SMB,APAC,Professional Services,11098.1,0.08,0
+TX-0084,2026-02-18,SMB,APAC,Professional Services,1937.55,0.26,0
+TX-0085,2026-08-20,Consumer,NA,Cloud Software,521.81,0.27,0
+TX-0086,2026-05-27,Enterprise,NA,Cloud Software,28979.87,0.12,0
+TX-0087,2026-04-25,Enterprise,EMEA,Cloud Software,9143.34,0.13,0
+TX-0088,2026-04-19,Consumer,NA,Hardware,887.36,0.04,1
+TX-0089,2026-06-21,Consumer,NA,Hardware,503.13,0.14,0
+TX-0090,2026-02-27,Consumer,NA,Hardware,244.78,0.05,1
+TX-0091,2026-05-13,Consumer,EMEA,Professional Services,206.31,0.3,0
+TX-0092,2026-03-18,Consumer,EMEA,Hardware,323.83,0.12,0
+TX-0093,2026-08-13,Enterprise,APAC,Cloud Software,10182.56,0.24,0
+TX-0094,2026-01-18,Consumer,NA,Professional Services,416.87,0.18,1
+TX-0095,2026-01-14,Consumer,EMEA,Hardware,963.31,0.16,1
+TX-0096,2026-07-17,Enterprise,NA,Professional Services,6335.43,0.1,0
+TX-0097,2026-07-19,Consumer,NA,Hardware,1295.73,0.12,0
+TX-0098,2026-04-16,SMB,APAC,Cloud Software,10664.8,0.03,0
+TX-0099,2026-07-24,SMB,EMEA,Cloud Software,1822.78,0.17,1
+TX-0100,2026-08-12,Consumer,NA,Hardware,116.59,0.12,0
+TX-0101,2026-02-27,Consumer,APAC,Hardware,545.54,0.32,1
+TX-0102,2026-03-19,SMB,NA,Cloud Software,6257.0,0.02,0
+TX-0103,2026-05-22,SMB,NA,Professional Services,2734.92,0.14,0
+TX-0104,2026-07-20,Consumer,APAC,Professional Services,440.41,0.03,1
+TX-0105,2026-01-18,Consumer,EMEA,Cloud Software,229.98,0.27,0
+TX-0106,2026-05-15,SMB,NA,Cloud Software,3195.44,0.13,0
+TX-0107,2026-07-20,Consumer,APAC,Hardware,941.66,0.39,0
+TX-0108,2026-07-27,SMB,EMEA,Cloud Software,2200.55,0.21,1
+TX-0109,2026-07-26,Enterprise,NA,Cloud Software,9363.28,0.07,0
+TX-0110,2026-06-25,Consumer,APAC,Cloud Software,1117.68,0.18,1
+TX-0111,2026-08-13,Consumer,EMEA,Cloud Software,255.34,0.05,0
+TX-0112,2026-05-27,Enterprise,APAC,Professional Services,29090.19,0.19,0
+TX-0113,2026-02-14,Enterprise,EMEA,Hardware,8817.59,0.22,1
+TX-0114,2026-08-25,SMB,NA,Professional Services,3133.15,0.08,0
+TX-0115,2026-03-12,SMB,EMEA,Professional Services,2451.51,0.28,0
+TX-0116,2026-01-19,SMB,NA,Hardware,9165.61,0.15,0
+TX-0117,2026-08-21,Consumer,APAC,Professional Services,3507.28,0.2,1
+TX-0118,2026-04-17,SMB,NA,Professional Services,2822.81,0.1,0
+TX-0119,2026-07-22,SMB,NA,Cloud Software,1133.89,0.22,0
+TX-0120,2026-06-13,Consumer,EMEA,Professional Services,441.92,0.01,0
+TX-0121,2026-07-14,Consumer,EMEA,Hardware,473.22,0.18,0
+TX-0122,2026-02-20,Enterprise,NA,Hardware,19642.98,0.13,0
+TX-0123,2026-08-27,Consumer,NA,Professional Services,1641.08,0.25,0
+TX-0124,2026-02-23,Enterprise,EMEA,Cloud Software,19960.93,0.23,0
+TX-0125,2026-01-11,Consumer,APAC,Professional Services,1130.13,0.18,0
+TX-0126,2026-04-26,SMB,NA,Cloud Software,2331.67,0.13,0
+TX-0127,2026-07-17,SMB,EMEA,Professional Services,1558.93,0.02,0
+TX-0128,2026-01-24,SMB,EMEA,Professional Services,1792.63,0.19,0
+TX-0129,2026-05-23,Consumer,APAC,Professional Services,185.97,0.18,0
+TX-0130,2026-04-22,Consumer,NA,Hardware,211.08,0.15,0
+TX-0131,2026-07-18,SMB,NA,Professional Services,15756.37,0.09,0
+TX-0132,2026-05-17,Enterprise,APAC,Professional Services,59517.47,0.23,0
+TX-0133,2026-03-13,Consumer,EMEA,Hardware,606.15,0.25,0
+TX-0134,2026-03-12,Consumer,EMEA,Professional Services,284.76,0.18,0
+TX-0135,2026-06-26,Consumer,APAC,Hardware,368.5,0.08,0
+TX-0136,2026-05-20,SMB,EMEA,Hardware,1891.06,0.25,0
+TX-0137,2026-07-27,Consumer,EMEA,Hardware,175.85,0.39,0
+TX-0138,2026-06-18,SMB,EMEA,Hardware,1921.45,0.04,0
+TX-0139,2026-01-27,SMB,NA,Professional Services,1344.03,0.07,0
+TX-0140,2026-05-23,SMB,EMEA,Professional Services,4129.41,0.19,0
+TX-0141,2026-02-17,Enterprise,EMEA,Cloud Software,10443.94,0.15,0
+TX-0142,2026-07-28,Consumer,NA,Cloud Software,402.24,0.27,0
+TX-0143,2026-05-11,Consumer,NA,Cloud Software,631.99,0.33,0
+TX-0144,2026-06-27,Consumer,NA,Cloud Software,394.12,0.09,0
+TX-0145,2026-08-12,Consumer,NA,Professional Services,131.23,0.11,0
+TX-0146,2026-04-14,Consumer,APAC,Professional Services,554.59,0.01,0
+TX-0147,2026-04-20,Consumer,EMEA,Cloud Software,985.44,0.22,0
+TX-0148,2026-05-15,Consumer,EMEA,Professional Services,262.36,0.39,0
+TX-0149,2026-06-10,Enterprise,EMEA,Cloud Software,5224.58,0.21,1
+TX-0150,2026-02-25,Enterprise,EMEA,Cloud Software,25305.55,0.16,0
+TX-0151,2026-04-11,SMB,APAC,Hardware,3701.74,0.14,0
+TX-0152,2026-08-22,Consumer,APAC,Professional Services,279.5,0.26,1
+TX-0153,2026-02-20,SMB,NA,Cloud Software,4738.57,0.13,0
+TX-0154,2026-06-22,Consumer,EMEA,Cloud Software,260.8,0.25,0
+TX-0155,2026-02-27,Consumer,NA,Professional Services,402.31,0.24,1
+TX-0156,2026-08-22,Consumer,NA,Cloud Software,400.33,0.09,0
+TX-0157,2026-03-25,SMB,NA,Cloud Software,2669.37,0.2,1
+TX-0158,2026-06-14,Enterprise,EMEA,Cloud Software,13481.25,0.2,0
+TX-0159,2026-07-11,SMB,APAC,Professional Services,3474.44,0.2,0
+TX-0160,2026-08-17,Consumer,NA,Professional Services,316.66,0.23,1
+TX-0161,2026-07-27,Consumer,APAC,Hardware,329.09,0.31,0
+TX-0162,2026-05-10,Consumer,APAC,Professional Services,661.93,0.22,0
+TX-0163,2026-03-14,Enterprise,NA,Professional Services,43177.02,0.12,0
+TX-0164,2026-04-22,SMB,EMEA,Hardware,1459.02,0.19,1
+TX-0165,2026-02-11,SMB,EMEA,Hardware,2386.36,0.22,0
+TX-0166,2026-07-25,Enterprise,EMEA,Professional Services,21811.43,0.1,0
+TX-0167,2026-02-19,Consumer,NA,Hardware,221.4,0.2,0
+TX-0168,2026-01-10,Consumer,NA,Professional Services,474.26,0.12,1
+TX-0169,2026-02-10,SMB,EMEA,Cloud Software,5333.82,0.09,0
+TX-0170,2026-06-12,SMB,EMEA,Hardware,1414.98,0.16,1
+TX-0171,2026-02-20,SMB,EMEA,Professional Services,2719.27,0.14,0
+TX-0172,2026-02-22,SMB,NA,Professional Services,4708.44,0.13,0
+TX-0173,2026-06-12,Enterprise,EMEA,Hardware,29241.06,0.17,0
+TX-0174,2026-02-22,SMB,EMEA,Cloud Software,2716.38,0.12,0
+TX-0175,2026-02-26,Consumer,NA,Professional Services,225.24,0.31,1
+TX-0176,2026-04-13,SMB,NA,Hardware,4899.02,0.25,0
+TX-0177,2026-02-15,Enterprise,EMEA,Cloud Software,18834.59,0.2,0
+TX-0178,2026-06-20,Consumer,NA,Professional Services,411.77,0.23,0
+TX-0179,2026-05-28,Enterprise,NA,Cloud Software,13756.54,0.11,0
+TX-0180,2026-01-21,Enterprise,EMEA,Professional Services,10574.82,0.14,0
+TX-0181,2026-07-24,Consumer,APAC,Cloud Software,1098.47,0.34,0
+TX-0182,2026-06-25,SMB,EMEA,Professional Services,2792.06,0.24,0
+TX-0183,2026-02-26,SMB,NA,Cloud Software,1327.78,0.27,1
+TX-0184,2026-03-21,Consumer,EMEA,Cloud Software,714.85,0.4,0
+TX-0185,2026-01-20,SMB,NA,Hardware,2576.65,0.1,0
+TX-0186,2026-03-20,Enterprise,APAC,Cloud Software,22015.74,0.11,0
+TX-0187,2026-07-14,Enterprise,EMEA,Professional Services,42287.97,0.11,0
+TX-0188,2026-03-26,SMB,NA,Cloud Software,3455.6,0.19,1
+TX-0189,2026-05-15,Enterprise,NA,Professional Services,15654.05,0.05,0
+TX-0190,2026-05-13,Consumer,NA,Hardware,206.6,0.4,1
+TX-0191,2026-06-14,SMB,APAC,Professional Services,7454.29,0.01,0
+TX-0192,2026-03-24,SMB,EMEA,Cloud Software,1598.45,0.21,0
+TX-0193,2026-08-17,Enterprise,APAC,Hardware,24072.31,0.24,0
+TX-0194,2026-08-24,SMB,NA,Hardware,8029.42,0.06,0
+TX-0195,2026-03-18,Consumer,APAC,Hardware,474.82,0.39,0
+TX-0196,2026-02-19,Enterprise,NA,Hardware,17129.74,0.07,0
+TX-0197,2026-07-12,Enterprise,NA,Cloud Software,13949.0,0.15,0
+TX-0198,2026-07-26,Consumer,NA,Cloud Software,1179.8,0.37,0
+TX-0199,2026-02-20,SMB,EMEA,Hardware,2409.59,0.01,0
+TX-0200,2026-03-25,Consumer,EMEA,Cloud Software,269.05,0.33,0
+TX-0201,2026-03-27,SMB,EMEA,Cloud Software,1057.56,0.06,0
+TX-0202,2026-02-11,Consumer,APAC,Professional Services,375.18,0.31,1
+TX-0203,2026-08-27,SMB,APAC,Professional Services,2832.57,0.03,0
+TX-0204,2026-07-10,Enterprise,APAC,Professional Services,9154.85,0.08,0
+TX-0205,2026-06-12,Consumer,APAC,Cloud Software,369.41,0.27,1
+TX-0206,2026-08-11,Consumer,APAC,Professional Services,871.85,0.2,1
+TX-0207,2026-04-13,Consumer,NA,Hardware,787.81,0.14,1
+TX-0208,2026-03-24,Consumer,NA,Professional Services,171.59,0.14,0
+TX-0209,2026-08-11,Consumer,APAC,Hardware,200.62,0.05,0
+TX-0210,2026-05-26,SMB,EMEA,Cloud Software,7509.16,0.09,0
+TX-0211,2026-06-11,SMB,NA,Professional Services,1876.33,0.23,1
+TX-0212,2026-08-22,Consumer,NA,Hardware,166.47,0.15,0
+TX-0213,2026-05-12,SMB,NA,Cloud Software,4533.63,0.11,0
+TX-0214,2026-06-13,Consumer,NA,Cloud Software,561.22,0.33,0
+TX-0215,2026-07-15,Enterprise,NA,Professional Services,10489.97,0.17,0
+TX-0216,2026-07-18,Consumer,NA,Hardware,121.64,0.35,0
+TX-0217,2026-03-10,Consumer,EMEA,Cloud Software,656.13,0.16,0
+TX-0218,2026-02-17,Enterprise,APAC,Professional Services,27801.64,0.06,0
+TX-0219,2026-08-21,Consumer,NA,Hardware,341.33,0.23,0
+TX-0220,2026-06-18,SMB,APAC,Cloud Software,1444.44,0.11,0
+TX-0221,2026-07-27,SMB,EMEA,Cloud Software,4991.73,0.15,0
+TX-0222,2026-08-16,Enterprise,APAC,Hardware,13866.26,0.25,1
+TX-0223,2026-02-20,Enterprise,NA,Cloud Software,7843.03,0.19,0
+TX-0224,2026-03-15,Consumer,EMEA,Professional Services,499.25,0.12,0
+TX-0225,2026-08-10,Consumer,EMEA,Professional Services,164.69,0.08,1
+TX-0226,2026-02-12,SMB,NA,Professional Services,2889.99,0.29,1
+TX-0227,2026-07-28,SMB,APAC,Professional Services,2954.09,0.12,0
+TX-0228,2026-06-14,Enterprise,APAC,Hardware,6155.89,0.14,0
+TX-0229,2026-01-13,Consumer,APAC,Professional Services,543.11,0.31,1
+TX-0230,2026-05-12,SMB,EMEA,Hardware,1530.09,0.28,1
+TX-0231,2026-02-26,SMB,APAC,Professional Services,1962.48,0.19,0
+TX-0232,2026-06-28,Consumer,APAC,Professional Services,183.73,0.26,0
+TX-0233,2026-05-16,Enterprise,EMEA,Cloud Software,5697.91,0.18,0
+TX-0234,2026-05-19,Consumer,APAC,Hardware,609.43,0.2,0
+TX-0235,2026-01-15,SMB,NA,Professional Services,2059.05,0.02,0
+TX-0236,2026-06-21,SMB,NA,Hardware,1684.56,0.18,1
+TX-0237,2026-02-18,Consumer,NA,Cloud Software,461.78,0.04,1
+TX-0238,2026-07-17,SMB,EMEA,Cloud Software,1155.79,0.28,0
+TX-0239,2026-03-25,Consumer,NA,Cloud Software,1457.17,0.29,1
+TX-0240,2026-07-26,Consumer,NA,Hardware,1156.3,0.2,1
+TX-0241,2026-05-25,SMB,EMEA,Cloud Software,3626.48,0.01,0
+TX-0242,2026-07-14,SMB,APAC,Professional Services,2907.96,0.16,0
+TX-0243,2026-04-21,Consumer,NA,Professional Services,821.66,0.15,0
+TX-0244,2026-02-14,SMB,NA,Cloud Software,3105.08,0.23,1
+TX-0245,2026-03-16,Consumer,NA,Hardware,892.12,0.14,0
+TX-0246,2026-08-26,Consumer,APAC,Hardware,120.54,0.02,0
+TX-0247,2026-07-19,SMB,APAC,Professional Services,1451.7,0.28,1
+TX-0248,2026-01-21,SMB,APAC,Professional Services,3280.04,0.21,1
+TX-0249,2026-01-25,SMB,NA,Cloud Software,3629.06,0.24,0
+TX-0250,2026-03-26,SMB,APAC,Professional Services,3585.65,0.22,0
+TX-0251,2026-02-16,Consumer,NA,Professional Services,179.95,0.27,1
+TX-0252,2026-07-26,Enterprise,NA,Hardware,7463.06,0.19,0
+TX-0253,2026-06-25,Consumer,APAC,Hardware,749.88,0.28,0
+TX-0254,2026-05-25,SMB,EMEA,Hardware,2846.69,0.16,0
+TX-0255,2026-05-19,Enterprise,NA,Cloud Software,17249.62,0.09,0
+TX-0256,2026-05-19,Consumer,APAC,Professional Services,435.7,0.19,0
+TX-0257,2026-03-19,Enterprise,APAC,Professional Services,12163.14,0.25,0
+TX-0258,2026-05-25,Enterprise,EMEA,Professional Services,11378.06,0.14,0
+TX-0259,2026-04-17,SMB,NA,Professional Services,9110.26,0.21,1
+TX-0260,2026-07-20,Enterprise,EMEA,Professional Services,20239.37,0.06,0
+TX-0261,2026-03-23,Consumer,APAC,Cloud Software,836.51,0.0,0
+TX-0262,2026-05-11,Consumer,NA,Hardware,625.68,0.3,0
+TX-0263,2026-01-15,Consumer,APAC,Cloud Software,526.81,0.21,0
+TX-0264,2026-08-15,SMB,EMEA,Cloud Software,18604.35,0.12,0
+TX-0265,2026-06-19,Consumer,EMEA,Hardware,104.66,0.23,1
+TX-0266,2026-08-18,SMB,APAC,Professional Services,3229.02,0.27,1
+TX-0267,2026-05-15,Enterprise,NA,Cloud Software,7659.91,0.14,0
+TX-0268,2026-03-22,Enterprise,NA,Hardware,17582.35,0.2,0
+TX-0269,2026-03-25,Consumer,NA,Professional Services,145.37,0.27,1
+TX-0270,2026-05-20,SMB,EMEA,Cloud Software,1906.5,0.07,0
+TX-0271,2026-01-13,SMB,APAC,Professional Services,1034.5,0.2,0
+TX-0272,2026-05-13,SMB,NA,Cloud Software,4475.79,0.28,0
+TX-0273,2026-03-24,Consumer,NA,Hardware,576.77,0.09,1
+TX-0274,2026-04-17,Consumer,NA,Professional Services,368.79,0.22,0
+TX-0275,2026-02-11,Consumer,EMEA,Professional Services,472.75,0.21,0
+TX-0276,2026-08-13,Consumer,EMEA,Professional Services,525.14,0.06,0
+TX-0277,2026-01-24,Consumer,APAC,Professional Services,435.52,0.36,0
+TX-0278,2026-05-10,Enterprise,NA,Hardware,17448.64,0.16,0
+TX-0279,2026-07-21,SMB,APAC,Cloud Software,1737.32,0.02,0
+TX-0280,2026-01-19,Consumer,EMEA,Professional Services,1463.49,0.03,0
+TX-0281,2026-07-24,SMB,APAC,Cloud Software,12495.93,0.19,0
+TX-0282,2026-03-21,Consumer,NA,Hardware,141.83,0.39,0
+TX-0283,2026-04-10,Enterprise,NA,Professional Services,16288.44,0.2,0
+TX-0284,2026-04-17,Consumer,NA,Hardware,659.66,0.22,0
+TX-0285,2026-01-23,SMB,NA,Cloud Software,1626.54,0.26,0
+TX-0286,2026-01-17,Consumer,EMEA,Cloud Software,215.39,0.04,1
+TX-0287,2026-01-14,Consumer,NA,Hardware,233.51,0.09,0
+TX-0288,2026-06-17,SMB,EMEA,Hardware,6074.98,0.22,1
+TX-0289,2026-05-11,SMB,APAC,Cloud Software,3209.74,0.12,0
+TX-0290,2026-08-11,SMB,APAC,Professional Services,8276.89,0.19,0
+TX-0291,2026-07-14,Consumer,APAC,Professional Services,339.95,0.21,0
+TX-0292,2026-03-24,SMB,APAC,Cloud Software,2924.62,0.25,1
+TX-0293,2026-04-18,Consumer,NA,Professional Services,1817.68,0.22,1
+TX-0294,2026-04-11,SMB,EMEA,Professional Services,8661.85,0.25,1
+TX-0295,2026-04-25,SMB,APAC,Professional Services,3770.87,0.26,1
+TX-0296,2026-04-13,SMB,NA,Hardware,10441.04,0.0,0
+TX-0297,2026-04-27,Consumer,EMEA,Hardware,694.75,0.28,0
+TX-0298,2026-06-26,SMB,NA,Hardware,2883.49,0.19,1
+TX-0299,2026-06-16,Consumer,EMEA,Hardware,911.81,0.29,0
+TX-0300,2026-03-10,SMB,EMEA,Hardware,3480.21,0.07,0

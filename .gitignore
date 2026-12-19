@@ -1,0 +1,109 @@
+# Python Environment & Bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual Environments
+venv/
+.venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+
+# Secrets & Environment Variables (Zero-Trust)
+.env
+.env.*
+!.env.example
+!.env.template
+*.key
+*.pem
+*.secret
+
+# Testing, Typing & Linting Caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+
+# IDEs & OS Files (case-insensitive variants)
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+[Tt]humbs.db
+[Dd]esktop.ini
+.[Dd][Ss]_[Ss]tore
+
+# Logs, Locks & Local Databases
+*.log
+*.lock
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Sandbox Temporary Scripts & Caches
+scratch/
+sandbox_script_*.py
+.sandbox_cache/
+*.tmp
+
+# Skills Orchestrator & Internal Agent Orchestration (Local Development Only)
+.agents/
+AGENTS.md
+CONTEXT.md
+project.md
+COMMERCIAL_SPEC.md
+DOCUMENTO*.md
+/CALCOLI_ECONOMETRICI_E_BACKEND_GUIDE.md
+!docs/it/CALCOLI_ECONOMETRICI_E_BACKEND_GUIDE.md
+*.bat
+
+# Temporary reporting scratch files (preserve results directory structure)
+results/*.tmp
+results/*.html
+results/*.pdf
+results/*.json
+results/*.parquet
+results/*.csv
+results/*.db
+results/*.db-shm
+results/*.db-wal
+results/.cache/
+*_cache/
+*_files/
+
+# Private Domain Contracts, Inbox & Proprietary Datasets (preserve default schema & test fixture)
+inbox/*
+!inbox/.gitkeep
+domain_contracts/*
+!domain_contracts/default_economic_contract.json
+data/*
+!data/sample_sales.csv

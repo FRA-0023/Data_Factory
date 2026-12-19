@@ -1,0 +1,41 @@
+[project]
+name = "data-factory-os"
+version = "0.1.0"
+description = "Deterministic econometrics and calibrated AI synthesis runtime"
+requires-python = ">=3.11"
+license = { file = "LICENSE" }
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+exclude = [".git", ".venv", "venv", "scratch", "results", "data", "docs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W"]
+ignore = ["E402", "E501"]
+
+[tool.mypy]
+python_version = "3.11"
+ignore_missing_imports = true
+warn_unused_ignores = false
+check_untyped_defs = false
+exclude = ["scratch/", "results/", "data/", "docs/", "tests/"]
+
+[[tool.mypy.overrides]]
+module = [
+    "worker.charts.categorical",
+    "worker.charts.distributions",
+    "worker.charts.panel_dynamics_charts",
+    "worker.charts.relationships",
+    "worker.charts.timeseries",
+    "worker.panel.dynamics",
+    "worker.panel.unit_root",
+    "worker.research_questions",
+    "worker.analytics_modules",
+    "worker.cleaner",
+    "worker.factory_cli",
+    "worker.process_inbox",
+    "worker.profiling.hygiene",
+    "worker.reporting.chart_dispatcher",
+]
+ignore_errors = true

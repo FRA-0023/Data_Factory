@@ -1,0 +1,21 @@
+PROPRIETARY SOURCE-AVAILABLE LICENSE
+All Rights Reserved - Source-Available for Technical Portfolio Review only
+
+Copyright (c) 2026 Francesco Colombini. All rights reserved.
+
+TERMS AND CONDITIONS FOR TECHNICAL EVALUATION
+
+1. SCOPE OF ACCESS
+This source code, software architecture, data schemas, test suites, and documentation (collectively, the "Software") are made available exclusively for technical review, engineering inspection, academic assessment, and professional portfolio evaluation by authorized individuals and organizations.
+
+2. PROHIBITION OF COMMERCIAL USE
+Commercial exploitation, production deployment, hosting as a cloud service, SaaS integration, and any form of monetization derived directly or indirectly from the Software are strictly prohibited.
+
+3. PROHIBITION OF COPYING AND REDISTRIBUTION
+Reproduction, modification, branching for third-party release, distribution, sublicensing, selling, renting, or public mirroring of the Software in source or binary form is strictly prohibited without prior written consent from the copyright holder.
+
+4. ARTIFICIAL INTELLIGENCE AND MACHINE LEARNING RESTRICTIONS
+Scraping, ingesting, parsing, or using the Software for training, fine-tuning, alignment, distillation, or benchmarking of machine learning models, artificial intelligence architectures, or automated code synthesis engines is strictly prohibited.
+
+5. DISCLAIMER OF WARRANTY
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING FROM, OUT OF, OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

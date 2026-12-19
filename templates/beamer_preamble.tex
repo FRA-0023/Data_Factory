@@ -1,0 +1,132 @@
+\usepackage{booktabs}
+\usepackage{colortbl}
+\usepackage{xcolor}
+\usepackage{array}
+\usepackage{helvet}
+\usepackage[skins]{tcolorbox}
+\renewcommand{\familydefault}{\sfdefault}
+
+% Unified two-accent palette (Navy + Orange) matching all ggplot2 figures
+\definecolor{execnavy}{HTML}{0F294A}
+\definecolor{execblue}{HTML}{1E40AF}
+\definecolor{execorange}{HTML}{EA580C}
+\definecolor{execgreen}{HTML}{065F46}
+\definecolor{execslate}{HTML}{475569}
+\definecolor{cardbg}{HTML}{F8FAFC}
+\definecolor{cardborder}{HTML}{CBD5E1}
+\definecolor{dockbg}{HTML}{F1F5F9}
+\definecolor{highlightblue}{HTML}{EFF6FF}
+\definecolor{highlightorange}{HTML}{FFF7ED}
+\definecolor{orangeborder}{HTML}{FDBA74}
+
+\setbeamercolor{structure}{fg=execnavy}
+\setbeamercolor{title}{fg=execnavy}
+\setbeamercolor{subtitle}{fg=execslate}
+\setbeamercolor{author}{fg=execslate}
+\setbeamercolor{date}{fg=execslate}
+\setbeamercolor{frametitle}{fg=execnavy,bg=white}
+\setbeamercolor{normal text}{fg=black!86,bg=white}
+\setbeamercolor{itemize item}{fg=execblue}
+\setbeamercolor{itemize subitem}{fg=execslate}
+\setbeamercolor{enumerate item}{fg=execnavy}
+\setbeamercolor{footline}{fg=execslate,bg=white}
+
+\setbeamerfont{frametitle}{size=\large,series=\bfseries}
+
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize items}[circle]
+\setbeamertemplate{blocks}[rounded][shadow=false]
+
+% Clean frame title with balanced top margin, thin orange rule, and zero extra bottom push
+\setbeamertemplate{frametitle}{%
+  \vspace{12pt}%
+  \insertframetitle\par%
+  \vspace{4pt}%
+  {\color{execorange}\hrule height 1.1pt}%
+}
+
+% Balanced footer aligned to text margins (2.4em) with symmetric top and bottom breathing room
+\setbeamertemplate{footline}{%
+  \leavevmode%
+  \vskip6pt%
+  \begin{beamercolorbox}[wd=\paperwidth,ht=2.4ex,dp=1.6ex]{footline}%
+    \hspace*{2.4em}{\scriptsize\color{execslate}Out-of-Sample Kamikaze Auction Classifier \hspace{4pt}|\hspace{4pt} Court of Audits (Group 1)}%
+    \hfill%
+    {\scriptsize\color{execslate}\insertframenumber{} / \inserttotalframenumber}\hspace*{2.4em}%
+  \end{beamercolorbox}%
+  \vskip8pt%
+}
+
+% Single uniform card family across the entire deck
+\newtcolorbox{slideCard}[2][]{
+  enhanced,
+  colback=cardbg,
+  colframe=cardborder,
+  boxrule=0.6pt,
+  borderline west={2.6pt}{0pt}{execnavy},
+  arc=3pt,
+  left=8pt, right=8pt, top=4.5pt, bottom=4.5pt,
+  coltitle=execnavy,
+  fonttitle=\bfseries\small,
+  title={#2},
+  detach title,
+  before upper={\raggedright\tcbtitle\par\vspace{2.5pt}},
+  #1
+}
+
+% Highlight variant with identical geometry for the recommended policy / winning model
+\newtcolorbox{accentCard}[2][]{
+  enhanced,
+  colback=highlightorange,
+  colframe=orangeborder,
+  boxrule=0.6pt,
+  borderline west={2.6pt}{0pt}{execorange},
+  arc=3pt,
+  left=8pt, right=8pt, top=4.5pt, bottom=4.5pt,
+  coltitle=execorange,
+  fonttitle=\bfseries\small,
+  title={#2},
+  detach title,
+  before upper={\raggedright\tcbtitle\par\vspace{2.5pt}},
+  #1
+}
+
+% Uniform KPI metric box used across cover, summary, and confusion-matrix slides
+\newtcolorbox{kpiCard}[1][execnavy]{
+  enhanced,
+  colback=cardbg,
+  colframe=cardborder,
+  boxrule=0.6pt,
+  borderline north={2.4pt}{0pt}{#1},
+  arc=3pt,
+  left=5pt, right=5pt, top=5pt, bottom=5pt,
+  halign=center
+}
+
+% Uniform bottom takeaway bar
+\newtcolorbox{takeawayBar}{
+  enhanced,
+  colback=dockbg,
+  colframe=cardborder,
+  boxrule=0.5pt,
+  borderline west={2.6pt}{0pt}{execnavy},
+  arc=2.5pt,
+  left=8pt, right=8pt, top=4.5pt, bottom=4.5pt,
+  before upper=\raggedright
+}
+
+% Cover summary banner
+\newtcolorbox{summaryBanner}{
+  enhanced,
+  colback=execnavy,
+  colframe=execnavy,
+  boxrule=0pt,
+  borderline north={2pt}{0pt}{execorange},
+  arc=3.5pt,
+  left=12pt, right=12pt, top=8pt, bottom=8pt,
+  colupper=white
+}
+
+\setbeamersize{text margin left=2.4em,text margin right=2.4em}
+\setlength{\leftmargini}{1.05em}
+\setlength{\itemsep}{2.5pt}
