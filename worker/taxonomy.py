@@ -19,6 +19,7 @@ Opera su tre livelli:
 import re
 import json
 import logging
+import threading
 from pathlib import Path
 from typing import Dict, List, Any, Optional, Tuple, Set
 
@@ -45,6 +46,7 @@ class SemanticLedger:
         else:
             self.ledger_path = Path(ledger_path)
         self.ledger_path.parent.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.Lock()
         self._cache: Dict[str, str] = self._load()
 
     def _load(self) -> Dict[str, str]:
@@ -67,18 +69,24 @@ class SemanticLedger:
         return None
 
     def store(self, col_name: str, role: EconomicRole):
-        norm = self._normalize_name(col_name)
-        self._cache[norm] = role.value
-        self._persist()
+        with self._lock:
+            norm = self._normalize_name(col_name)
+            self._cache[norm] = role.value
+            self._persist()
 
     def store_batch(self, mapping: Dict[str, EconomicRole]):
-        for col, role in mapping.items():
-            self._cache[self._normalize_name(col)] = role.value
-        self._persist()
+        if not mapping:
+            return
+        with self._lock:
+            for col, role in mapping.items():
+                self._cache[self._normalize_name(col)] = role.value
+            self._persist()
 
     def _persist(self):
         try:
-            self.ledger_path.write_text(json.dumps(self._cache, indent=2, ensure_ascii=False), encoding="utf-8")
+            tmp_path = self.ledger_path.with_suffix(".tmp")
+            tmp_path.write_text(json.dumps(self._cache, indent=2, ensure_ascii=False), encoding="utf-8")
+            tmp_path.replace(self.ledger_path)
         except Exception as e:
             logger.warning(f"Errore nel salvataggio del Semantic Ledger: {e}")
 
@@ -152,6 +160,7 @@ class SemanticSchemaMapper:
 
         total_rows = len(df)
         sample = df.head(sample_rows)
+        pending_ledger: Dict[str, EconomicRole] = {}
 
         for col in df.columns:
             series = sample[col]
@@ -171,7 +180,10 @@ class SemanticSchemaMapper:
                     continue
 
             # 2. Introspezione Deterministica Data-First
-            role, conf, detected_type = self._introspect_column(col, series, total_rows)
+            full_nunique = int(df[col].dropna().nunique()) if series.dropna().nunique() <= 1 and total_rows > len(series) else None
+            role, conf, detected_type = self._introspect_column(
+                col, series, len(series), total_rows=total_rows, full_nunique=full_nunique
+            )
             sample_vals = [str(v) for v in series.dropna().head(3).tolist()]
 
             if conf >= 0.70:
@@ -184,7 +196,7 @@ class SemanticSchemaMapper:
                     sample_values=sample_vals
                 )
                 if enable_ledger and conf >= 0.85:
-                    self.ledger.store(col, role)
+                    pending_ledger[col] = role
             else:
                 unresolved_cols.append(col)
 
@@ -204,14 +216,18 @@ class SemanticSchemaMapper:
                             sample_values=[str(v) for v in df[col].dropna().head(3).tolist()]
                         )
                         if enable_ledger:
-                            self.ledger.store(col, assigned_role)
+                            pending_ledger[col] = assigned_role
             except Exception as e:
                 logger.warning(f"Errore nel fallback LLM Classifier: {e}. Fallback su euristiche conservative.")
+
+        if enable_ledger and pending_ledger:
+            self.ledger.store_batch(pending_ledger)
 
         # Per eventuali colonne rimaste ancora non assegnate, assegna fallback conservativo
         for col in df.columns:
             if col not in assignments:
-                role, conf, detected_type = self._introspect_column(col, df[col].head(sample_rows), total_rows)
+                col_sample = sample[col]
+                role, conf, detected_type = self._introspect_column(col, col_sample, len(col_sample), total_rows=total_rows)
                 assignments[col] = ColumnRoleAssignment(
                     column=col,
                     role=role,
@@ -238,19 +254,18 @@ class SemanticSchemaMapper:
         cl_norm = cl.lower().strip()
         tokens = set(re.split(r"[_\s\-]+", cl_norm))
         for kw in keywords:
-            if len(kw) <= 2:
-                if cl_norm == kw or kw in tokens or cl_norm.startswith(f"{kw}_") or cl_norm.endswith(f"_{kw}"):
-                    return True
-            else:
-                if kw in cl_norm:
-                    return True
+            if cl_norm == kw or kw in tokens or cl_norm.startswith(f"{kw}_") or cl_norm.endswith(f"_{kw}"):
+                return True
         return False
 
     def _introspect_column(
         self,
         col_name: str,
         series: pd.Series,
-        total_rows: int
+        sample_rows: int,
+        *,
+        total_rows: Optional[int] = None,
+        full_nunique: Optional[int] = None,
     ) -> Tuple[EconomicRole, float, str]:
         """
         Analisi combinata di tipo, cardinalità, distribuzione valori e pattern per assegnare il ruolo economico.
@@ -258,10 +273,13 @@ class SemanticSchemaMapper:
         cl = str(col_name).lower().strip()
         clean_series = series.dropna()
         n_unique = clean_series.nunique()
+        eff_total = total_rows if total_rows is not None else sample_rows
+        is_text_dtype = pd.api.types.is_string_dtype(series.dtype) or pd.api.types.is_object_dtype(series.dtype)
 
-        # CASO 0: Costante o priva di varianza
-        if n_unique <= 1 and total_rows > 5:
-            return EconomicRole.METADATA_OR_NOISE, 0.90, "constant"
+        # CASO 0: Costante o priva di varianza (verifica sull'intera colonna se il campione iniziale è costante)
+        if n_unique <= 1 and eff_total > 5:
+            if full_nunique is None or full_nunique <= 1:
+                return EconomicRole.METADATA_OR_NOISE, 0.90, "constant"
 
         # CASO 1: Data / Dimensione Temporale (Introspezione vettoriale)
         # Test 1a: Tipo già datetime
@@ -269,7 +287,7 @@ class SemanticSchemaMapper:
             return EconomicRole.TIME_INDEX, 1.0, "datetime64"
 
         # Test 1b: Pattern stringa temporale
-        if clean_series.dtype == "object":
+        if is_text_dtype and not clean_series.empty:
             str_vals = clean_series.astype(str).str.strip()
             date_matches = np.zeros(len(str_vals), dtype=bool)
             for pat in self.TEMPORAL_PATTERNS:
@@ -277,11 +295,11 @@ class SemanticSchemaMapper:
             if date_matches.mean() >= 0.80:
                 return EconomicRole.TIME_INDEX, 0.95, "date_string"
 
-        # Test 1c: Anno come intero (es. 1800 <= x <= 2100)
-        if np.issubdtype(series.dtype, np.number) and n_unique > 1:
+        # Test 1c: Anno come intero (es. 1800 <= x <= 2100) con parola chiave temporale
+        if pd.api.types.is_numeric_dtype(series.dtype) and not pd.api.types.is_bool_dtype(series.dtype) and n_unique > 1:
             vals = clean_series.values
             if np.all(vals >= 1800) and np.all(vals <= 2100) and np.all(np.equal(np.mod(vals, 1), 0)):
-                if any(k in cl for k in ["year", "anno", "period", "baseline", "time", "date"]) or n_unique <= 150:
+                if any(k in cl for k in ["year", "anno", "period", "baseline", "time", "date"]):
                     return EconomicRole.TIME_INDEX, 0.95, "integer_year"
 
         # CASO 2: Target Binario di Transizione o Rischio
@@ -297,25 +315,26 @@ class SemanticSchemaMapper:
             return EconomicRole.CATEGORICAL_SEGMENT, 0.75, "binary_categorical"
 
         # CASO 3: Target Multiclasse di Rischio o Rating Ordinale
-        if clean_series.dtype == "object" and 2 < n_unique <= 10:
-            str_vals = set(clean_series.astype(str).str.strip().str.lower())
+        if is_text_dtype and 2 < n_unique <= 10:
+            str_vals_set = set(clean_series.astype(str).str.strip().str.lower())
             if self._matches_keyword(cl, self.TARGET_RISK_KEYWORDS):
                 return EconomicRole.RISK_TARGET, 0.90, "multiclass_risk"
-            if str_vals.issubset({"a", "b", "c", "d", "e", "f", "aaa", "aa", "bbb", "bb", "tier 1", "tier 2", "tier 3", "tier 4"}):
+            if str_vals_set.issubset({"a", "b", "c", "d", "e", "f", "aaa", "aa", "bbb", "bb", "tier 1", "tier 2", "tier 3", "tier 4"}):
                 return EconomicRole.RISK_TARGET, 0.90, "ordinal_rating"
 
         # CASO 4: Identificativo Entità (Entity ID)
+        sample_len = max(1, len(clean_series))
         if self._matches_keyword(cl, self.ENTITY_KEYWORDS) or cl.endswith(("_id", "_code", "_iso", "_idx", "_key")):
-            if n_unique > total_rows * 0.40 or clean_series.dtype == "object":
+            if n_unique > sample_len * 0.40 or is_text_dtype:
                 return EconomicRole.ENTITY_ID, 0.90, "entity_id_keyword"
 
         # Riconoscimento invariante di chiavi primarie ad alta cardinalità anche senza keyword
-        if total_rows > 30 and (n_unique / total_rows >= 0.95):
-            if clean_series.dtype == "object" or np.issubdtype(series.dtype, np.integer):
+        if sample_len > 30 and (n_unique / sample_len >= 0.95):
+            if is_text_dtype or pd.api.types.is_integer_dtype(series.dtype):
                 return EconomicRole.ENTITY_ID, 0.85, "high_cardinality_id"
 
         # CASO 5: Categorie e Segmenti vs Testo Libero Non Strutturato
-        if clean_series.dtype == "object" or clean_series.dtype.name == "category":
+        if is_text_dtype or series.dtype.name == "category":
             if n_unique > 50:
                 avg_len = clean_series.astype(str).str.len().mean()
                 if avg_len > 35:
@@ -324,7 +343,7 @@ class SemanticSchemaMapper:
                 return EconomicRole.CATEGORICAL_SEGMENT, 0.85, "categorical_dimension"
 
         # CASO 6: Grandezze Numeriche Continue
-        if np.issubdtype(series.dtype, np.number):
+        if pd.api.types.is_numeric_dtype(series.dtype) and not pd.api.types.is_bool_dtype(series.dtype):
             vals = clean_series.values
 
             # Tassi, percentuali o indici (Economic Ratio)
@@ -346,17 +365,17 @@ class SemanticSchemaMapper:
 
             # Fallback matematico universale per colonne numeriche senza keyword
             # Garantisce che nessuna variabile continua venga scartata dalla pipeline quantitativa.
-            if clean_series.dtype in ["float64", "float32"]:
-                if np.mean(vals) > 50:
+            if pd.api.types.is_float_dtype(series.dtype):
+                if float(np.mean(vals)) > 50:
                     return EconomicRole.MONETARY_FLOW, 0.70, "float_continuous_large"
                 return EconomicRole.ECONOMIC_RATIO, 0.65, "float_continuous_small"
 
-            if np.issubdtype(series.dtype, np.integer):
-                if np.min(vals) >= 0:
+            if pd.api.types.is_integer_dtype(series.dtype):
+                if float(np.min(vals)) >= 0:
                     return EconomicRole.VOLUME_EXPOSURE, 0.70, "integer_volume"
                 return EconomicRole.MONETARY_FLOW, 0.60, "integer_generic"
 
         # Fallback finale
-        if clean_series.dtype == "object":
+        if is_text_dtype:
             return EconomicRole.CATEGORICAL_SEGMENT, 0.60, "object_fallback"
         return EconomicRole.METADATA_OR_NOISE, 0.50, "unclassified"

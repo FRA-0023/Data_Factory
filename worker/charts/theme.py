@@ -5,9 +5,10 @@ Definizioni cromatiche unificate, formattatori numerici localizzati e classe bas
 import io
 import json
 import base64
+import threading
 from functools import lru_cache
 from pathlib import Path
-from typing import Optional, Dict, Any
+from typing import Dict, Any
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -137,7 +138,7 @@ def format_metric_val(val: float, unit: str = "", lang: str = "it") -> str:
 
 
 class ChartBase:
-    _last_svg: Optional[str] = None
+    _svg_tls = threading.local()
 
     def __init__(self):
         sns.set_theme(style="white")
@@ -168,9 +169,9 @@ class ChartBase:
     def _with_vector_export(func):
         """Aggiunge a ogni risultato grafico la versione vettoriale SVG (testo e Base64) accanto al PNG."""
         def wrapper(*args, **kwargs):
-            ChartBase._last_svg = None
+            ChartBase._svg_tls.last_svg = None
             res = func(*args, **kwargs)
-            svg = ChartBase._last_svg
+            svg = getattr(ChartBase._svg_tls, "last_svg", None)
             if isinstance(res, dict) and svg:
                 res["svg"] = svg
                 res["svg_b64"] = base64.b64encode(svg.encode("utf-8")).decode("utf-8")
@@ -184,7 +185,7 @@ class ChartBase:
         """Converte la figura in PNG ad alta risoluzione e conserva la copia SVG per l'impaginazione vettoriale."""
         svg_buf = io.StringIO()
         fig.savefig(svg_buf, format="svg", bbox_inches="tight", facecolor="white")
-        ChartBase._last_svg = svg_buf.getvalue()
+        ChartBase._svg_tls.last_svg = svg_buf.getvalue()
         buf = io.BytesIO()
         raster_dpi = int(get_design_tokens().get("layout", {}).get("dpi_raster", 300))
         fig.savefig(buf, format="png", bbox_inches="tight", dpi=raster_dpi, facecolor="white")

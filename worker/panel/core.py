@@ -146,6 +146,8 @@ def prepare_panel_frame(
     work = df[needed].copy()
     for col in [dependent_var, *regressors]:
         work[col] = pd.to_numeric(work[col], errors="coerce")
+    num_cols = [dependent_var, *regressors]
+    work[num_cols] = work[num_cols].replace([np.inf, -np.inf], np.nan)
     work = work.dropna(subset=needed).copy()
     if work.empty:
         raise ValueError("Nessuna osservazione valida disponibile dopo la rimozione dei missing.")

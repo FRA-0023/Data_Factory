@@ -3,7 +3,7 @@ Ispezione igiene campionaria e diagnostica EDA 1 per Data Factory OS.
 """
 
 from pathlib import Path
-from typing import List, Dict, Any, Union
+from typing import List, Dict, Any, Optional, Union
 import re
 import numpy as np
 import pandas as pd
@@ -228,7 +228,10 @@ class HygieneProfilerMixin:
             })
 
         # 2. STATISTICHE DESCRITTIVE UNIVARIATE (TUTTE LE COLONNE NUMERICHE)
-        numeric_cols = [c for c in df.columns if pd.api.types.is_numeric_dtype(df[c])]
+        numeric_cols = [
+            c for c in df.columns
+            if pd.api.types.is_numeric_dtype(df[c]) and not pd.api.types.is_bool_dtype(df[c])
+        ]
         univariate_stats = []
         for col in numeric_cols:
             s = pd.to_numeric(df[col], errors='coerce').dropna()
@@ -286,6 +289,8 @@ class HygieneProfilerMixin:
                     try:
                         p_r, _ = stats.pearsonr(c_clean[valid_mask], t_clean[valid_mask])
                         s_rho, _ = stats.spearmanr(c_clean[valid_mask], t_clean[valid_mask])
+                        if not (np.isfinite(p_r) and np.isfinite(s_rho)):
+                            continue
                         target_correlations.append({
                             "feature": col,
                             "pearson_r": round(float(p_r), 3),
@@ -309,8 +314,13 @@ class HygieneProfilerMixin:
         cnt_0, cnt_1 = 0, 0
         if binary_target and binary_target in df.columns:
             b_series = pd.to_numeric(df[binary_target], errors='coerce')
-            mask_0 = (b_series == 0)
-            mask_1 = (b_series == 1)
+            if b_series.notna().any() and set(b_series.dropna().unique()).issubset({0, 1, 0.0, 1.0}):
+                mask_0 = (b_series == 0)
+                mask_1 = (b_series == 1)
+            else:
+                b_vals = sorted(df[binary_target].dropna().unique(), key=str)
+                mask_0 = df[binary_target] == b_vals[0]
+                mask_1 = df[binary_target] == b_vals[-1] if len(b_vals) > 1 else pd.Series(False, index=df.index)
             cnt_0 = int(mask_0.sum())
             cnt_1 = int(mask_1.sum())
 
@@ -396,8 +406,8 @@ class HygieneProfilerMixin:
             prescriptions.append("Il dataset presenta eccellente igiene formale: nessuna evidenza di valori sentinella o disallineamenti di tipo. Procedere direttamente all'ingegnerizzazione delle feature.")
 
         # 7. MULTICOLLINEARITÀ & RECIPE DI HANDOFF PER MACHINE LEARNING
-        multicollinearity = HygieneProfilerMixin.detect_multicollinearity(df, threshold=0.85)
-        modeling_recipe = HygieneProfilerMixin.generate_modeling_recipe(df)
+        modeling_recipe = HygieneProfilerMixin.generate_modeling_recipe(df, roles=roles)
+        multicollinearity = modeling_recipe["multicollinear_pairs"]
 
         return {
             "file_name": file_name,
@@ -419,13 +429,24 @@ class HygieneProfilerMixin:
         }
 
     @staticmethod
-    def detect_multicollinearity(df: pd.DataFrame, threshold: float = 0.85) -> List[Dict[str, Any]]:
+    def detect_multicollinearity(
+        df: pd.DataFrame,
+        threshold: float = 0.85,
+        exclude_cols: Optional[List[str]] = None,
+    ) -> List[Dict[str, Any]]:
         """
         STATISTICA & PREVENZIONE OVERFITTING:
         Identifica coppie di predittori numerici con elevata collinearità (|r| >= threshold).
         Fondamentale per avvertire l'agente di Machine Learning sul rischio di instabilità nei pesi.
         """
-        numeric_cols = [c for c in df.columns if pd.api.types.is_numeric_dtype(df[c]) and not is_index_or_temporal_col(c)]
+        excluded = set(exclude_cols or [])
+        numeric_cols = [
+            c for c in df.columns
+            if c not in excluded
+            and pd.api.types.is_numeric_dtype(df[c])
+            and not pd.api.types.is_bool_dtype(df[c])
+            and not is_index_or_temporal_col(c)
+        ]
         if len(numeric_cols) < 2:
             return []
 
@@ -448,12 +469,12 @@ class HygieneProfilerMixin:
         return pairs
 
     @staticmethod
-    def generate_modeling_recipe(df: pd.DataFrame) -> Dict[str, Any]:
+    def generate_modeling_recipe(df: pd.DataFrame, roles: Optional[Dict[str, List[str]]] = None) -> Dict[str, Any]:
         """
         ARCHITETTURA: Genera il contratto di handoff machine-to-machine per l'agente ML.
         Seleziona target, isola feature consigliate ed esclude quelle a varianza nulla o collineari.
         """
-        roles = HygieneProfilerMixin.classify_columns(df)
+        roles = roles or HygieneProfilerMixin.classify_columns(df)
         target_candidates = roles.get("target_and_risk", [])
         target_col = target_candidates[0] if target_candidates else None
 
@@ -468,13 +489,20 @@ class HygieneProfilerMixin:
         else:
             problem_type = "clustering / unsupervised"
 
-        multicollinear = HygieneProfilerMixin.detect_multicollinearity(df, threshold=0.85)
+        multicollinear = HygieneProfilerMixin.detect_multicollinearity(
+            df,
+            threshold=0.85,
+            exclude_cols=[target_col] if target_col else None,
+        )
         exclude_cols = list(roles.get("temporal_and_index", []))
         for pair in multicollinear:
             if pair["feature_b"] not in exclude_cols:
                 exclude_cols.append(pair["feature_b"])
 
-        numeric_cols = [c for c in df.columns if pd.api.types.is_numeric_dtype(df[c])]
+        numeric_cols = [
+            c for c in df.columns
+            if pd.api.types.is_numeric_dtype(df[c]) and not pd.api.types.is_bool_dtype(df[c])
+        ]
         recommended = [c for c in numeric_cols if c != target_col and c not in exclude_cols]
 
         return {

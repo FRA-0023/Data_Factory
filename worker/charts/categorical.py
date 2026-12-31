@@ -78,8 +78,8 @@ class CategoricalChartsMixin:
         sns.despine(top=True, right=True)
         plt.tight_layout()
 
-        tot_all = df[metric_col].sum()
-        top_share = (grouped[metric_col].sum() / tot_all) * 100 if tot_all > 0 else 0
+        tot_all = df_calc[metric_col].sum(min_count=1)
+        top_share = (grouped[metric_col].sum() / tot_all) * 100 if pd.notna(tot_all) and tot_all > 0 else 0
         top_item = grouped.iloc[0][cat_col]
 
         default_takeaway = (
@@ -147,8 +147,8 @@ class CategoricalChartsMixin:
         sns.despine(top=True, right=True)
         plt.tight_layout()
 
-        tot_all = df[metric_col].sum()
-        top_share = (grouped[metric_col].sum() / tot_all) * 100 if tot_all > 0 else 0
+        tot_all = df_calc[metric_col].sum(min_count=1)
+        top_share = (grouped[metric_col].sum() / tot_all) * 100 if pd.notna(tot_all) and tot_all > 0 else 0
         top_item = grouped.iloc[0][cat_col]
 
         default_takeaway = (

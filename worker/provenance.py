@@ -5,9 +5,12 @@ delle grandezze numeriche certificate dall'EconometricDossier per prevenire stat
 
 from __future__ import annotations
 
+import bisect
 import math
 import re
 from typing import Any, List, Optional, Tuple
+
+from pydantic import BaseModel
 
 from worker.contracts import (
     DeliverableSection,
@@ -47,6 +50,9 @@ def resolve_dossier_path(dossier: EconometricDossier, path_expr: str) -> Tuple[b
             return False, None
         attr_name, selector = m.group(1), m.group(2)
 
+        if attr_name.startswith("_"):
+            return False, None
+
         if isinstance(current, dict):
             if attr_name in current:
                 current = current[attr_name]
@@ -55,8 +61,17 @@ def resolve_dossier_path(dossier: EconometricDossier, path_expr: str) -> Tuple[b
                 if matched_key is None:
                     return False, None
                 current = current[matched_key]
-        elif hasattr(current, attr_name):
+        elif isinstance(current, BaseModel):
+            model_fields = type(current).model_fields
+            computed_fields = type(current).model_computed_fields
+            if attr_name not in model_fields and attr_name not in computed_fields:
+                return False, None
             current = getattr(current, attr_name)
+        elif hasattr(current, attr_name):
+            val = getattr(current, attr_name)
+            if callable(val):
+                return False, None
+            current = val
         else:
             return False, None
 
@@ -210,6 +225,7 @@ def resolve_deliverable_spec(spec: DeliverableSpec, dossier: EconometricDossier)
                 heading=_res(sec.heading) or "",
                 paragraphs=[_res(p) or "" for p in sec.paragraphs],
                 table=new_table,
+                exhibit_refs=list(sec.exhibit_refs),
             )
         )
 
@@ -332,7 +348,16 @@ def harvest_dossier_numbers(dossier: EconometricDossier) -> List[float]:
         elif isinstance(node, str):
             if key_hint in _NON_METRIC_STRING_KEYS:
                 return
-            for tok in re.findall(r"[-+]?\d+(?:[.,]\d+)*(?:\s?[kKmM])?", node):
+            for tok in re.findall(r"[-+]?\d+(?:[.,]\d+)*(?:[eE][+-]?\d+)?(?:\s?[kKmM])?", node):
+                if "e" in tok.lower():
+                    try:
+                        sci_v = float(tok.replace(",", "."))
+                        if math.isfinite(sci_v):
+                            collected.append(sci_v)
+                            collected.append(abs(sci_v))
+                    except ValueError:
+                        pass
+                    continue
                 for c in parse_number_candidates(tok):
                     collected.append(c)
                     collected.append(abs(c))
@@ -344,7 +369,7 @@ def harvest_dossier_numbers(dossier: EconometricDossier) -> List[float]:
                 _walk(item, key_hint)
 
     _walk(raw_dump)
-    return collected
+    return sorted(set(collected))
 
 
 def matches_allowed_number(candidates: List[float], allowed: List[float]) -> bool:
@@ -353,13 +378,18 @@ def matches_allowed_number(candidates: List[float], allowed: List[float]) -> boo
     Scala la tolleranza sulla magnitudine per impedire che p-value o elasticità ridotte (es. 0.05)
     approvino falsi positivi lontani un ordine di grandezza (es. 0.12 o 0.01).
     """
+    if not allowed or not candidates:
+        return False
+    # Supporta sia liste già ordinate (da harvest_dossier_numbers) sia liste arbitrarie passate nei test
+    sorted_allowed = allowed if all(allowed[i] <= allowed[i + 1] for i in range(len(allowed) - 1)) else sorted(allowed)
     for c in candidates:
-        for a in allowed:
+        tol_c = 0.0055 if abs(c) < 1.0 else max(0.06, 0.015 * abs(c))
+        lo = bisect.bisect_left(sorted_allowed, c - tol_c * 1.1 - 1e-6)
+        hi = bisect.bisect_right(sorted_allowed, c + tol_c * 1.1 + 1e-6)
+        for idx in range(max(0, lo - 1), min(len(sorted_allowed), hi + 1)):
+            a = sorted_allowed[idx]
             scale = max(abs(c), abs(a))
-            if scale < 1.0:
-                tol = max(0.0055, 0.02 * abs(a))
-            else:
-                tol = max(0.06, 0.015 * abs(a))
+            tol = max(0.0055, 0.02 * abs(a)) if scale < 1.0 else max(0.06, 0.015 * abs(a))
             if abs(c - a) <= tol:
                 return True
     return False

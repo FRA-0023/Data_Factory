@@ -11,10 +11,10 @@ import json
 import sqlite3
 import threading
 from pathlib import Path
-from typing import Optional, Dict, Any, List, Literal
+from typing import Optional, Dict, Any, List, Literal, Iterator
 
 import httpx
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 from fastapi import FastAPI, BackgroundTasks, Depends, File, Header, HTTPException, Query, UploadFile, status
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
@@ -42,6 +42,7 @@ from worker.reporter import ExecutiveReporter
 from worker.run_analyst import run_mock_simulation
 from worker.security import (
     is_api_key_authorized,
+    redact_secrets,
     resolve_allowed_dataset_path,
     validate_outbound_url,
 )
@@ -201,10 +202,14 @@ class JobRepository:
         self._lock = threading.Lock()
         self._init_db()
 
-    def _get_conn(self) -> sqlite3.Connection:
+    @contextmanager
+    def _get_conn(self) -> Iterator[sqlite3.Connection]:
         conn = sqlite3.connect(str(self.db_path), timeout=15.0, check_same_thread=False)
         conn.row_factory = sqlite3.Row
-        return conn
+        try:
+            yield conn
+        finally:
+            conn.close()
 
     def _init_db(self):
         with self._lock, self._get_conn() as conn:
@@ -538,7 +543,7 @@ def _execute_pipeline(job: JobStatus, llm_overrides: Optional[Dict[str, Optional
 
     except Exception as e:
         job.status = "failed"
-        job.error = str(e)
+        job.error = redact_secrets(str(e))
 
     finally:
         end_time = time.time()
@@ -644,7 +649,7 @@ def list_datasets_endpoint():
 @app.post("/api/v1/upload", summary="Carica un dataset nella dropzone inbox/", dependencies=[Depends(require_api_auth)])
 async def upload_dataset_endpoint(file: UploadFile = File(...)):
     _enforce_license_http()
-    raw_name = file.filename or ""
+    raw_name = (file.filename or "").replace("\\", "/")
     safe_name = Path(raw_name).name
     if not safe_name or Path(safe_name).suffix.lower() not in ALLOWED_DATASET_EXTENSIONS:
         raise HTTPException(
@@ -736,7 +741,7 @@ def _handle_analyze_request(
     if completed_job.status == "failed":
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Errore durante l'esecuzione dell'analisi: {completed_job.error}"
+            detail=f"Errore durante l'esecuzione dell'analisi: {redact_secrets(completed_job.error or '')}"
         )
     return completed_job
 

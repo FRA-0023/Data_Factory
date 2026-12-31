@@ -272,11 +272,11 @@ def run_panel_econometrics(
     if run_dynamics and structure.mean_periods >= 8.0:
         try:
             adf_bat = {
-                v: run_country_adf_battery(df, entity_col, time_col, v)
+                v: run_country_adf_battery(clean_df, entity_col, time_col, v)
                 for v in [dependent_var, regressors[0]]
             }
-            lp_raw = run_panel_lp_suite(df, entity_col, time_col, max_horizon=max_horizon)
-            adl_raw = run_panel_adl_suite(df, entity_col, time_col, horizon=max_horizon + 1)
+            lp_raw = run_panel_lp_suite(clean_df, entity_col, time_col, max_horizon=max_horizon)
+            adl_raw = run_panel_adl_suite(clean_df, entity_col, time_col, horizon=max_horizon + 1)
 
             lp_model = PanelLPSuiteResult(
                 sd_shock_baseline_h0=lp_raw["sd_dTariff_baseline_h0"],

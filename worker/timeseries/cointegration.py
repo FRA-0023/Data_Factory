@@ -383,8 +383,8 @@ def estimate_ardl_bounds_test(
     effective_grid_max: Dict[str, int] = {str(dependent_var): eff_ar_max, **eff_dl_max}
 
     # La forma UECM richiede almeno lag 1 sia per la dipendente che per ciascun regressore in livello
-    uecm_ar = max(1, max(sel_ar))
-    uecm_order = {str(col): max(1, max(sel_dl.get(str(col), [1]))) for col in regressors}
+    uecm_ar = max(1, max(sel_ar, default=1))
+    uecm_order = {str(col): max(1, max(sel_dl.get(str(col)) or [1])) for col in regressors}
 
     def _fit_uecm_with_bg(ar_p: int, dl_ord: Dict[str, int]) -> Tuple[Any, Any, Any, float, float]:
         with warnings.catch_warnings():

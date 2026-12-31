@@ -199,7 +199,11 @@ def compute_pesaran_cd(
     Test CD di Pesaran (2004, 2021) per dipendenza cross-section, compatibile con pannelli sbilanciati
     mediante conteggio delle osservazioni sovrapposte T_ij per ogni coppia (i, j).
     """
-    wide = df.pivot(index=time_col, columns=entity_col, values=value_col)
+    if df.duplicated(subset=[time_col, entity_col]).any():
+        work = df.groupby([time_col, entity_col], as_index=False)[value_col].mean()
+        wide = work.pivot(index=time_col, columns=entity_col, values=value_col)
+    else:
+        wide = df.pivot(index=time_col, columns=entity_col, values=value_col)
     n_ent = wide.shape[1]
     if n_ent < 2:
         return None

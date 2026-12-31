@@ -39,15 +39,19 @@ class KPIProfilerMixin:
             if len(valid_vals) < 0.4 * len(df):
                 continue
             n_unq = valid_vals.nunique()
+            if pd.api.types.is_bool_dtype(valid_vals):
+                binary_cols.append(c)
+                continue
             converted = pd.to_numeric(valid_vals, errors='coerce')
-            is_num = converted.notna().sum() > 0.8 * len(valid_vals)
-            has_decimals = is_num and not (converted % 1 == 0).all()
-            is_small_range = is_num and (converted.max() - converted.min() <= 15)
+            conv_valid = converted.dropna()
+            is_num = len(conv_valid) > 0.8 * len(valid_vals)
+            has_decimals = is_num and not conv_valid.empty and not (conv_valid % 1 == 0).all()
+            is_small_range = is_num and not conv_valid.empty and (conv_valid.max() - conv_valid.min() <= 15)
             is_financial_or_metric = any(k in c.lower() for k in ["revenue", "sales", "cost", "price", "amount", "volume", "capacity", "debt", "gdp", "growth", "rate", "wage", "hour", "spend", "income"])
 
             if n_unq == 2 and not has_decimals:
                 binary_cols.append(c)
-            elif 3 <= n_unq <= 10 and (valid_vals.dtype == 'object' or (is_small_range and not is_financial_or_metric)):
+            elif 3 <= n_unq <= 10 and (pd.api.types.is_string_dtype(valid_vals.dtype) or pd.api.types.is_object_dtype(valid_vals.dtype) or (is_small_range and not is_financial_or_metric)):
                 multiclass_cols.append(c)
             elif is_num:
                 num_cols.append(c)
@@ -249,10 +253,12 @@ class KPIProfilerMixin:
                 avg_spend_safe = 0.0
 
             if friction_col and friction_col in df.columns:
-                fric_series = pd.to_numeric(df[friction_col], errors='coerce').dropna()
-                fric_risk = float(fric_series[at_risk_mask].mean()) if at_risk_count > 0 else 0.0
+                fric_series = pd.to_numeric(df[friction_col], errors='coerce')
+                fric_at_risk = fric_series.loc[at_risk_mask].dropna()
+                fric_risk = float(fric_at_risk.mean()) if not fric_at_risk.empty else 0.0
                 friction_str = f"{to_euro_num(fric_risk, 1)} medi (attrito)"
             else:
+                fric_risk = 0.0
                 friction_str = "N/A"
 
             return [
@@ -294,7 +300,9 @@ class KPIProfilerMixin:
             entity_label = entity_col.replace('_', ' ').lower() if entity_col else "entità"
             unique_entities = f"{df[entity_col].nunique():,} {entity_label}" if entity_col and entity_col in df.columns else "N/A"
 
-            if "value" in df.columns:
+            if total_cases == 0:
+                integrita_val = "0,0% completezza"
+            elif "value" in df.columns:
                 target_valid = df["value"].notna().sum()
                 target_pct = (target_valid / total_cases) * 100
                 integrita_val = f"{to_euro_num(target_pct, 1)}% ({total_cases - target_valid:,} missing)"
@@ -303,18 +311,21 @@ class KPIProfilerMixin:
                 integrita_val = f"{to_euro_num(100 - missing_pct, 1)}% completezza"
 
             diag_col = profile.get("group_col")
-            if diag_col and diag_col in df.columns:
+            if diag_col and diag_col in df.columns and total_cases > 0:
                 top_diag = df[diag_col].value_counts()
-                top_diag_name = str(top_diag.index[0])
-                top_diag_share = (top_diag.iloc[0] / total_cases) * 100
-                short_name = (top_diag_name[:28] + "...") if len(top_diag_name) > 28 else top_diag_name
-                causa_val = f"{short_name} ({to_euro_num(top_diag_share, 1)}%)"
+                if not top_diag.empty:
+                    top_diag_name = str(top_diag.index[0])
+                    top_diag_share = (top_diag.iloc[0] / total_cases) * 100
+                    short_name = (top_diag_name[:28] + "...") if len(top_diag_name) > 28 else top_diag_name
+                    causa_val = f"{short_name} ({to_euro_num(top_diag_share, 1)}%)"
+                else:
+                    causa_val = "Dispersione uniforme"
             else:
                 causa_val = "Dispersione uniforme"
 
             temporal_split = "N/A"
             shock_candidates = [c for c in df.columns if any(k in c.lower() for k in ["shock", "baseline", "year", "anno"])]
-            if shock_candidates:
+            if shock_candidates and total_cases > 0:
                 sc = shock_candidates[0]
                 sc_counts = df[sc].value_counts()
                 if len(sc_counts) == 2:

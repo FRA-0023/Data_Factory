@@ -82,14 +82,14 @@ def run_country_adf_battery(
     4) intercetta + trend ('ct'), lag AIC (0-4)
     5) differenze prime ('c'), lag BIC (0-4)
     """
-    work = df[[entity_col, time_col, variable]].dropna().sort_values([entity_col, time_col])
+    work = df[[entity_col, time_col, variable]].replace([np.inf, -np.inf], np.nan).dropna().sort_values([entity_col, time_col])
     all_entities = sorted(df[entity_col].unique().tolist())
 
     flagged_short: List[Dict[str, Any]] = []
     usable_series: Dict[Any, np.ndarray] = {}
+    grouped_series = {ent: grp[variable].values.astype(float) for ent, grp in work.groupby(entity_col, sort=False)}
     for ent in all_entities:
-        g = work[work[entity_col] == ent]
-        vals = g[variable].values.astype(float)
+        vals = grouped_series.get(ent, np.empty(0, dtype=float))
         if len(vals) < min_obs:
             flagged_short.append({"entity": str(ent), "n_obs": int(len(vals))})
         else:
@@ -116,7 +116,7 @@ def run_country_adf_battery(
         pvals: List[float] = []
         for ent, vals in usable_series.items():
             series = np.diff(vals) if cfg["diff"] else vals
-            if len(series) < 8:
+            if len(series) < (7 if cfg["diff"] else 8):
                 continue
             stat, pval, lag_used = _adf_single_series(
                 series,
@@ -174,7 +174,11 @@ def _twoway_within_demean(
     Proiezione alternata two-way within su pannello anche sbilanciato,
     converge alla soluzione esatta dei minimi quadrati con effetti fissi paese e anno.
     """
+    if df.empty:
+        return np.empty((0, len(cols)), dtype=float)
     arr = df[list(cols)].values.astype(float).copy()
+    if not np.all(np.isfinite(arr)):
+        return arr
     ent_codes = pd.Categorical(df[entity_col]).codes
     time_codes = pd.Categorical(df[time_col]).codes
     n_ent = int(ent_codes.max() + 1)

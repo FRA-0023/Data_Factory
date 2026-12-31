@@ -4,8 +4,10 @@ Orchestratore principale ExecutiveReporter per Data Factory OS.
 
 from typing import Dict, Any, List, Optional
 from pathlib import Path
+import html as html_lib
 import json
 import re
+import uuid
 from datetime import datetime
 import pandas as pd
 import markdown
@@ -221,7 +223,7 @@ class ExecutiveReporter:
             author_role=resolved_author_role,
         )
 
-        temp_html_path = self.output_dir / f"temp_{report_id}.html"
+        temp_html_path = self.output_dir / f"temp_{report_id}_{uuid.uuid4().hex[:6]}.html"
         temp_html_path.write_text(html_content, encoding="utf-8")
 
         # 7. Compilazione deterministica del PDF vettoriale
@@ -289,7 +291,7 @@ class ExecutiveReporter:
         )
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         report_id = f"report_{csv_file.stem.replace('-checkpoint', '')}_{timestamp}"
-        temp_html = self.output_dir / f"temp_{report_id}.html"
+        temp_html = self.output_dir / f"temp_{report_id}_{uuid.uuid4().hex[:6]}.html"
         temp_html.write_text(html_content, encoding="utf-8")
         pdf_path = self.output_dir / f"{report_id}.pdf"
         compile_pdf(temp_html, pdf_path)
@@ -328,15 +330,15 @@ class ExecutiveReporter:
         # Tabella 1: Inventario Colonne
         inv_rows = []
         for c in dossier["column_inventory"]:
-            role_badge = f'<span class="badge-role">{c["role"]}</span>'
+            role_badge = f'<span class="badge-role">{html_lib.escape(str(c["role"]))}</span>'
             inv_rows.append(f"""<tr>
-                <td><strong>{c['name']}</strong></td>
+                <td><strong>{html_lib.escape(str(c['name']))}</strong></td>
                 <td>{role_badge}</td>
-                <td><code>{c['dtype']}</code></td>
+                <td><code>{html_lib.escape(str(c['dtype']))}</code></td>
                 <td style="text-align: right;">{c['non_null']:,}</td>
-                <td style="text-align: right;">{c['null_pct_str']}</td>
+                <td style="text-align: right;">{html_lib.escape(str(c['null_pct_str']))}</td>
                 <td style="text-align: right;">{c['nunique']:,}</td>
-                <td style="font-size: 8pt; color: #475569;">{c['sample_values']}</td>
+                <td style="font-size: 8pt; color: #475569;">{html_lib.escape(str(c['sample_values']))}</td>
             </tr>""")
         inv_table_html = "".join(inv_rows)
 
@@ -345,7 +347,7 @@ class ExecutiveReporter:
         for s in dossier["univariate_stats"]:
             skew_flag = f' <span class="badge-skew">{loc.get("skew_right", "coda destra")}</span>' if s['skewness'] > 1.0 else (f' <span class="badge-skew">{loc.get("skew_left", "coda sinistra")}</span>' if s['skewness'] < -1.0 else '')
             univ_rows.append(f"""<tr>
-                <td><strong>{s['column']}</strong></td>
+                <td><strong>{html_lib.escape(str(s['column']))}</strong></td>
                 <td style="text-align: right;">{s['count']:,}</td>
                 <td style="text-align: right;">{to_euro_num(s['mean'], 1)}</td>
                 <td style="text-align: right;">{to_euro_num(s['std'], 1)}</td>
@@ -363,17 +365,17 @@ class ExecutiveReporter:
         # Tabella 3: Correlazioni Target
         corr_section_html = ""
         if dossier["target_correlations"]:
-            t_col = dossier.get("target_col", "Target")
+            t_col = html_lib.escape(str(dossier.get("target_col", "Target")))
             c_rows = []
             for cr in dossier["target_correlations"]:
                 sign_p = "+" if cr['pearson_r'] >= 0 else ""
                 sign_s = "+" if cr['spearman_rho'] >= 0 else ""
                 p_color = COLOR_ALERT_CRIMSON if abs(cr['pearson_r']) >= 0.5 else COLOR_NAVY_PRIMARY
                 c_rows.append(f"""<tr>
-                    <td><strong>{cr['feature']}</strong></td>
+                    <td><strong>{html_lib.escape(str(cr['feature']))}</strong></td>
                     <td style="text-align: right; font-weight: bold; color: {p_color};">{sign_p}{to_euro_num(cr['pearson_r'], 3)}</td>
                     <td style="text-align: right;">{sign_s}{to_euro_num(cr['spearman_rho'], 3)}</td>
-                    <td>{cr['relationship']}</td>
+                    <td>{html_lib.escape(str(cr['relationship']))}</td>
                 </tr>""")
             corr_section_html = f"""
             <div class="content-section">
@@ -402,21 +404,22 @@ class ExecutiveReporter:
                 sign_med = "+" if p['delta_median_pct'] >= 0 else ""
                 flag_class = "flag-critica" if p['divergence_flag'] == "CRITICA" else ("flag-significativa" if p['divergence_flag'] == "SIGNIFICATIVA" else "flag-stabile")
                 pop_rows.append(f"""<tr>
-                    <td><strong>{p['feature']}</strong></td>
+                    <td><strong>{html_lib.escape(str(p['feature']))}</strong></td>
                     <td style="text-align: right;">{to_euro_num(p['class_0_mean'], 1)}</td>
                     <td style="text-align: right; font-weight: bold; color: {COLOR_ALERT_CRIMSON};">{to_euro_num(p['class_1_mean'], 1)}</td>
                     <td style="text-align: right; font-weight: bold;">{sign_d}{to_euro_num(p['delta_mean_pct'], 1)}%</td>
                     <td style="text-align: right;">{to_euro_num(p['class_0_median'], 1)}</td>
                     <td style="text-align: right;">{to_euro_num(p['class_1_median'], 1)}</td>
                     <td style="text-align: right;">{sign_med}{to_euro_num(p['delta_median_pct'], 1)}%</td>
-                    <td><span class="badge-flag {flag_class}">{p['divergence_flag']}</span></td>
+                    <td><span class="badge-flag {flag_class}">{html_lib.escape(str(p['divergence_flag']))}</span></td>
                 </tr>""")
             b_target = dossier.get("binary_target") or "Target"
+            safe_b_target = html_lib.escape(str(b_target))
             is_churn_target = "churn" in b_target.lower()
-            lbl_0 = f"Clienti Stabili (0: {dossier['class_0_count']:,})" if is_churn_target else f"{b_target} = 0 ({dossier['class_0_count']:,})"
-            lbl_1 = f"Clienti a Rischio Churn (1: {dossier['class_1_count']:,})" if is_churn_target else f"{b_target} = 1 ({dossier['class_1_count']:,})"
-            col_hdr_0 = "Stabili" if is_churn_target else f"{b_target}=0"
-            col_hdr_1 = "Churn" if is_churn_target else f"{b_target}=1"
+            lbl_0 = f"Clienti Stabili (0: {dossier['class_0_count']:,})" if is_churn_target else f"{safe_b_target} = 0 ({dossier['class_0_count']:,})"
+            lbl_1 = f"Clienti a Rischio Churn (1: {dossier['class_1_count']:,})" if is_churn_target else f"{safe_b_target} = 1 ({dossier['class_1_count']:,})"
+            col_hdr_0 = "Stabili" if is_churn_target else f"{safe_b_target}=0"
+            col_hdr_1 = "Churn" if is_churn_target else f"{safe_b_target}=1"
 
             two_pop_html = f"""
             <div class="content-section">
@@ -444,8 +447,8 @@ class ExecutiveReporter:
         cat_rows = []
         for cat in dossier["categorical_insights"]:
             cat_rows.append(f"""<tr>
-                <td style="width: 25%;"><strong>{cat['column']}</strong></td>
-                <td>{cat['top_categories']}</td>
+                <td style="width: 25%;"><strong>{html_lib.escape(str(cat['column']))}</strong></td>
+                <td>{html_lib.escape(str(cat['top_categories']))}</td>
             </tr>""")
         cat_table_html = f"""
         <div class="content-section">
@@ -464,13 +467,13 @@ class ExecutiveReporter:
         </div>""" if cat_rows else ""
 
         # Sezione 6: Prescrizioni di Pre-Cleaning
-        presc_items = "".join([f"<li>{item}</li>" for item in dossier["prescriptions"]])
+        presc_items = "".join([f"<li>{html_lib.escape(str(item))}</li>" for item in dossier["prescriptions"]])
 
         html_dossier = f"""<!DOCTYPE html>
 <html lang="it">
 <head>
     <meta charset="UTF-8">
-    <title>EDA 1 Technical Dossier | {clean_stem}</title>
+    <title>EDA 1 Technical Dossier | {html_lib.escape(clean_stem)}</title>
     <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,500;0,700;1,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         @page {{
@@ -630,11 +633,11 @@ class ExecutiveReporter:
     <h1 class="memo-title">{loc.get('eda1_title', 'Audit Strutturale ed Econometrico sulle {cols} Feature del Dataset').format(cols=dossier['total_cols'])}</h1>
 
     <div class="meta-strip">
-        <span>Dataset: <strong>{dossier['file_name']}</strong></span>
+        <span>Dataset: <strong>{html_lib.escape(str(dossier['file_name']))}</strong></span>
         <span>Campioni: <strong>{dossier['total_rows']:,} {loc.get('eda1_samples_label', 'osservazioni')}</strong></span>
         <span>Dimensioni: <strong>{dossier['total_cols']} {loc.get('eda1_features_label', 'feature censite')}</strong></span>
         <span>Data: <strong>{curr_date}</strong></span>
-        <span>{loc.get('eda1_meta_analyst', 'Analista')}: <strong>{author_display}</strong></span>
+        <span>{loc.get('eda1_meta_analyst', 'Analista')}: <strong>{html_lib.escape(author_display)}</strong></span>
     </div>
 
     <div class="content-section">
@@ -689,7 +692,7 @@ class ExecutiveReporter:
     <div class="content-section">
         <h2 class="section-header">{loc.get('eda1_sec6_title', 'Diagnosi di Igiene &amp; Prescrizioni per la Pipeline di Data Engineering')}</h2>
         <div class="prescriptions-box">
-            <strong>{loc.get('eda1_state_detected', 'Stato Rilevato')}:</strong> {dossier['hygiene_summary'].get('eda1_summary', loc.get('eda1_hygiene_verified', 'Igiene verificata.'))}
+            <strong>{loc.get('eda1_state_detected', 'Stato Rilevato')}:</strong> {html_lib.escape(str(dossier['hygiene_summary'].get('eda1_summary', loc.get('eda1_hygiene_verified', 'Igiene verificata.'))))}
             <ul>
                 {presc_items}
             </ul>
@@ -698,7 +701,7 @@ class ExecutiveReporter:
 </body>
 </html>"""
 
-        temp_html = self.output_dir / f"temp_{report_id}.html"
+        temp_html = self.output_dir / f"temp_{report_id}_{uuid.uuid4().hex[:6]}.html"
         temp_html.write_text(enforce_table_column_limit_html(html_dossier), encoding="utf-8")
 
         pdf_path = self.output_dir / f"{report_id}.pdf"

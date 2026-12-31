@@ -48,6 +48,29 @@ class WebDataAcquisition:
         self.headless = headless
         self.timeout_ms = timeout_ms
         self.browser_path = os.environ.get("PDF_BROWSER_PATH")
+        self._http_client: Any = None
+
+    def _get_http_client(self) -> Any:
+        import httpx
+
+        if self._http_client is None or self._http_client.is_closed:
+            self._http_client = httpx.Client(
+                headers={"User-Agent": DEFAULT_USER_AGENT},
+                timeout=15.0,
+                follow_redirects=True,
+            )
+        return self._http_client
+
+    def close(self) -> None:
+        if self._http_client is not None and not self._http_client.is_closed:
+            self._http_client.close()
+            self._http_client = None
+
+    def __del__(self) -> None:
+        try:
+            self.close()
+        except Exception:
+            pass
 
     def scrape_tables(
         self,
@@ -138,10 +161,8 @@ class WebDataAcquisition:
         Scarica le quotazioni storiche di mercato da Yahoo Finance per il ticker specificato.
         Restituisce un DataFrame standardizzato con colonne temporali, monetarie e di volume.
         """
-        import json
         import time
         from urllib.parse import quote
-        from urllib.request import Request, urlopen
 
         clean_ticker = ticker.strip().upper()
         encoded_ticker = quote(clean_ticker, safe="")
@@ -158,10 +179,11 @@ class WebDataAcquisition:
         )
 
         df: Optional[pd.DataFrame] = None
-        req = Request(chart_url, headers={"User-Agent": DEFAULT_USER_AGENT})
+        client = self._get_http_client()
         try:
-            with urlopen(req, timeout=15) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
+            resp = client.get(chart_url)
+            resp.raise_for_status()
+            data = resp.json()
             result = data["chart"]["result"][0]
             timestamps = result.get("timestamp", [])
             indicators = result.get("indicators", {})
@@ -183,10 +205,10 @@ class WebDataAcquisition:
                 f"https://query1.finance.yahoo.com/v7/finance/download/{encoded_ticker}"
                 f"?period1={period1}&period2={period2}&interval={encoded_interval}&events=history&includeAdjustedClose=true"
             )
-            req_dl = Request(download_url, headers={"User-Agent": DEFAULT_USER_AGENT})
             try:
-                with urlopen(req_dl, timeout=15) as resp:
-                    df = pd.read_csv(io.BytesIO(resp.read()))
+                resp_dl = client.get(download_url)
+                resp_dl.raise_for_status()
+                df = pd.read_csv(io.BytesIO(resp_dl.content))
             except Exception:
                 # Secondo fallback: navigazione browser Playwright con rendering JavaScript per superare protezioni perimetrali
                 hist_url = f"https://finance.yahoo.com/quote/{encoded_ticker}/history"

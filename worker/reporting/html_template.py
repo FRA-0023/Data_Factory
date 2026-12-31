@@ -3,6 +3,7 @@ Motore di templating HTML/CSS e layouting a due pagine stile McKinsey per Data F
 """
 
 from typing import Dict, Any, List, Optional, Union
+import html as html_lib
 import re
 import markdown
 
@@ -63,7 +64,7 @@ def format_kpi_box_html(k: Dict[str, Any]) -> str:
     elif main_len > 11:
         font_style = ' style="font-size: 14.5px;"'
 
-    sub_html = f'<div class="kpi-sub">{sub_val}</div>' if sub_val else ''
+    sub_html = f'<div class="kpi-sub">{html_lib.escape(str(sub_val))}</div>' if sub_val else ''
 
     # Determinazione semantica dell'accento cromatico del KPI
     accent_color = COLOR_NAVY_PRIMARY
@@ -74,8 +75,8 @@ def format_kpi_box_html(k: Dict[str, Any]) -> str:
         accent_color = COLOR_AMBER_ACCENT
 
     return f"""<div class="kpi-box kpi-card" style="border-top: 3px solid {accent_color};">
-            <div class="kpi-label">{label}</div>
-            <div class="kpi-main"{font_style}>{main_val}</div>
+            <div class="kpi-label">{html_lib.escape(str(label))}</div>
+            <div class="kpi-main"{font_style}>{html_lib.escape(str(main_val))}</div>
             {sub_html}
         </div>"""
 
@@ -133,15 +134,15 @@ def render_exhibit_card_html(
     return f"""<div class="exhibit-container exhibit-card">
             <div class="exhibit-header">
                 <div class="exhibit-tag-group">
-                    <span class="exhibit-pill">{(loc.get('figure_label', 'Figura')).upper()} {idx}</span>
-                    <span class="exhibit-title">{clean_title}</span>
+                    <span class="exhibit-pill">{html_lib.escape((loc.get('figure_label', 'Figura')).upper())} {idx}</span>
+                    <span class="exhibit-title">{html_lib.escape(clean_title)}</span>
                 </div>
             </div>
             <div class="chart-frame">
                 {chart_img_tag(ex, ex_title)}
             </div>
             <div class="strategic-takeaway">
-                <div class="takeaway-badge">{style.takeaway_header}</div>
+                <div class="takeaway-badge">{html_lib.escape(style.takeaway_header)}</div>
                 <p>{inner_takeaway}</p>
             </div>
         </div>"""
@@ -210,7 +211,7 @@ def build_mckinsey_html(
     if show_toc and toc_items:
         toc_title = "Indice dei Contenuti" if lang == "it" else "Table of Contents"
         toc_entries = "".join(
-            f'<li class="toc-entry"><a href="#sec-{i}">{i}. {item}</a></li>'
+            f'<li class="toc-entry"><a href="#sec-{i}">{i}. {html_lib.escape(str(item))}</a></li>'
             for i, item in enumerate(toc_items, 1)
         )
         toc_html = f'<nav class="toc-box"><div class="toc-title">{toc_title}</div><ol class="toc-list">{toc_entries}</ol></nav>'
@@ -245,11 +246,16 @@ def build_mckinsey_html(
         table_pt=table_pt,
     )
 
+    safe_title = html_lib.escape(str(title))
+    safe_author = html_lib.escape(str(author))
+    safe_domain = html_lib.escape(str(meta_domain))
+    safe_role = html_lib.escape(str(resolved_signature_role))
+
     return f"""<!DOCTYPE html>
-<html lang="{lang}">
+<html lang="{html_lib.escape(str(lang))}">
 <head>
 <meta charset="UTF-8">
-<title>{title}</title>
+<title>{safe_title}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,500;0,700;1,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -263,17 +269,17 @@ def build_mckinsey_html(
         <div class="masthead-bar"></div>
         <div class="masthead-meta-row">
             <div class="masthead-badge-group">
-                <span class="badge-memo">{style.masthead_preheader}</span>
-                <span class="badge-confidential">{style.classification_badge}</span>
+                <span class="badge-memo">{html_lib.escape(style.masthead_preheader)}</span>
+                <span class="badge-confidential">{html_lib.escape(style.classification_badge)}</span>
             </div>
-            <div class="masthead-org">{style.organization_label}</div>
+            <div class="masthead-org">{html_lib.escape(style.organization_label)}</div>
         </div>
-        <h1 class="memo-title">{title}</h1>
+        <h1 class="memo-title">{safe_title}</h1>
         <div class="metadata-strip">
-            <div class="meta-item"><span class="meta-label">{meta_lbl_author}</span> <span class="meta-val">{author}</span></div>
+            <div class="meta-item"><span class="meta-label">{meta_lbl_author}</span> <span class="meta-val">{safe_author}</span></div>
             <div class="meta-item"><span class="meta-label">{meta_lbl_date}</span> <span class="meta-val">{curr_date}</span></div>
-            <div class="meta-item"><span class="meta-label">{meta_lbl_domain}</span> <span class="meta-val">{meta_domain}</span></div>
-            <div class="meta-item"><span class="meta-label">{meta_lbl_class}</span> <span class="meta-val">{style.classification_badge}</span></div>
+            <div class="meta-item"><span class="meta-label">{meta_lbl_domain}</span> <span class="meta-val">{safe_domain}</span></div>
+            <div class="meta-item"><span class="meta-label">{meta_lbl_class}</span> <span class="meta-val">{html_lib.escape(style.classification_badge)}</span></div>
         </div>
     </div>
 
@@ -284,7 +290,7 @@ def build_mckinsey_html(
     {toc_html}
 
     <div class="content-section">
-        <h2 class="section-header">{style.narrative_heading}</h2>
+        <h2 class="section-header">{html_lib.escape(style.narrative_heading)}</h2>
         <div class="editorial-body">
             {narrative_html}
         </div>
@@ -296,11 +302,11 @@ def build_mckinsey_html(
         <div class="memo-signature-box">
             <div class="sig-seal">
                 <span class="sig-crest">&#9830;</span>
-                <span class="sig-meta">{style.signature_title}</span>
+                <span class="sig-meta">{html_lib.escape(style.signature_title)}</span>
             </div>
-            <div class="sig-name">{author}</div>
-            <div class="sig-role">{resolved_signature_role}</div>
-            <div class="sig-credentials">{style.signature_credentials}</div>
+            <div class="sig-name">{safe_author}</div>
+            <div class="sig-role">{safe_role}</div>
+            <div class="sig-credentials">{html_lib.escape(style.signature_credentials)}</div>
         </div>
     </div>
 </div>

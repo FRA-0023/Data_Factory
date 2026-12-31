@@ -7,10 +7,13 @@ verifica la copertura dei file locali, rileva eventuali gap temporali ed esegue 
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import pandas as pd
+
+logger = logging.getLogger("data_factory.data_alignment")
 
 from worker.contracts import (
     AlignmentAuditReport,
@@ -244,39 +247,37 @@ class DataAlignmentEngine:
             return report
 
         from worker.data_acquisition import WebDataAcquisition
+        ticker_to_file = {
+            item["ticker"]: item["target_file"]
+            for items in CONTEXT_REQUIREMENTS.values()
+            for item in items
+        }
         acq = WebDataAcquisition(headless=True)
+        try:
+            for req in report.requirements:
+                if not req.is_fully_covered:
+                    target_filename = ticker_to_file.get(req.ticker) or (req.role.replace(" ", "_").lower() + ".parquet")
+                    target_path = self.storage_dir / target_filename
 
-        for req in report.requirements:
-            if not req.is_fully_covered:
-                target_filename = req.role.replace(" ", "_").lower() + ".parquet"
-                for item in CONTEXT_REQUIREMENTS.get("mining", []):
-                    if item["ticker"] == req.ticker:
-                        target_filename = item["target_file"]
-                        break
-
-                target_path = self.storage_dir / target_filename
-
-                try:
-                    # Recupero dell'intervallo temporale mancante tramite acquisizione esterna per colmare il gap nei regressori esogeni
-                    df = acq.fetch_yahoo_historical(
-                        ticker=req.ticker,
-                        start_date=req.required_start,
-                        end_date=req.required_end,
-                    )
-                    acq.save_acquired_data(df, target_path, source_label=f"auto_aligned:{req.ticker}")
-                except Exception:
-                    pass
+                    try:
+                        # Recupero dell'intervallo temporale mancante tramite acquisizione esterna per colmare il gap nei regressori esogeni
+                        df = acq.fetch_yahoo_historical(
+                            ticker=req.ticker,
+                            start_date=req.required_start,
+                            end_date=req.required_end,
+                        )
+                        acq.save_acquired_data(df, target_path, source_label=f"auto_aligned:{req.ticker}")
+                    except Exception as exc:
+                        logger.warning("Acquisizione serie esogena %s fallita: %s", req.ticker, exc)
+        finally:
+            acq.close()
 
         # Rivalidazione dello stato di allineamento temporale per certificare la copertura completa prima della stima
         rechecked_reqs: List[ExogenousRequirement] = []
         all_covered = True
 
         for req in report.requirements:
-            target_filename = req.role.replace(" ", "_").lower() + ".parquet"
-            for item in CONTEXT_REQUIREMENTS.get("mining", []):
-                if item["ticker"] == req.ticker:
-                    target_filename = item["target_file"]
-                    break
+            target_filename = ticker_to_file.get(req.ticker) or (req.role.replace(" ", "_").lower() + ".parquet")
 
             local_file_path = self.storage_dir / target_filename
             has_file = local_file_path.exists()
