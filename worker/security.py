@@ -46,7 +46,14 @@ _BLOCKED_HOSTNAMES = {
 }
 
 
+_CGNAT_NET = ipaddress.ip_network("100.64.0.0/10")
+
+
 def _is_non_public_ip(ip_obj: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj.ipv4_mapped is not None:
+        return _is_non_public_ip(ip_obj.ipv4_mapped)
+    if isinstance(ip_obj, ipaddress.IPv4Address) and ip_obj in _CGNAT_NET:
+        return True
     return (
         ip_obj.is_private
         or ip_obj.is_loopback

@@ -101,13 +101,22 @@ class EconometricEngine:
         cont_cols = [
             c for c, a in mapping.assignments.items()
             if a.role in {EconomicRole.MONETARY_FLOW, EconomicRole.VOLUME_EXPOSURE, EconomicRole.ECONOMIC_RATIO}
+            and c in calc_df.columns
             and np.issubdtype(calc_df[c].dtype, np.number)
         ]
         vif_table = compute_vif_table(calc_df, cont_cols)
         vif_by_col = {v.feature: v.vif for v in vif_table}
+        spearman_matrix = (
+            calc_df[cont_cols].corr(method="spearman")
+            if len(cont_cols) >= 2
+            else pd.DataFrame()
+        )
         for pair in multicollinear_pairs:
             pair.vif_max = max(vif_by_col.get(pair.feature_a, 0.0), vif_by_col.get(pair.feature_b, 0.0))
-            pair.spearman_rho = round(float(calc_df[[pair.feature_a, pair.feature_b]].corr(method="spearman").iloc[0, 1]), 3)
+            if pair.feature_a in spearman_matrix.columns and pair.feature_b in spearman_matrix.columns:
+                rho_val = spearman_matrix.loc[pair.feature_a, pair.feature_b]
+                if pd.notna(rho_val):
+                    pair.spearman_rho = round(float(rho_val), 3)
 
         conditional = []
         group_cols = mapping.get_columns_by_role(EconomicRole.CATEGORICAL_SEGMENT)
@@ -254,10 +263,13 @@ class EconometricEngine:
 
         dim_col = dim_candidates[0]
         val_col = val_candidates[0]
+        if dim_col not in df.columns or val_col not in df.columns or not np.issubdtype(df[val_col].dtype, np.number):
+            return None
 
         grouped = df.groupby(dim_col)[val_col].sum().sort_values(ascending=False)
-        total_val = grouped.sum()
-        if total_val <= 0:
+        grouped = grouped[grouped > 0]
+        total_val = float(grouped.sum())
+        if total_val <= 0 or grouped.empty:
             return None
 
         shares_pct = (grouped / total_val) * 100.0
@@ -338,6 +350,10 @@ class EconometricEngine:
             else:
                 direction = "incremento" if m1 > m0 else ("decremento" if m1 < m0 else "invariato")
 
+            c_delta = cliffs_delta(s0.values, s1.values)
+            c_d = cohens_d(s0.values, s1.values)
+            ci_low, ci_high = median_diff_ci(s0.values, s1.values)
+
             results.append(HypothesisTestResult(
                 feature=col,
                 target=target_col,
@@ -349,11 +365,11 @@ class EconometricEngine:
                 group_1_median=round(m1, 2),
                 delta_median_pct=round(delta_pct, 1),
                 effect_direction=direction,
-                cliffs_delta=round(cliffs_delta(s0.values, s1.values), 4),
-                cohens_d=round(cohens_d(s0.values, s1.values), 4),
-                effect_magnitude=effect_magnitude(cliffs_delta(s0.values, s1.values)),
-                ci95_delta_low=median_diff_ci(s0.values, s1.values)[0],
-                ci95_delta_high=median_diff_ci(s0.values, s1.values)[1]
+                cliffs_delta=round(c_delta, 4),
+                cohens_d=round(c_d, 4),
+                effect_magnitude=effect_magnitude(c_delta),
+                ci95_delta_low=ci_low,
+                ci95_delta_high=ci_high
             ))
 
         qs = benjamini_hochberg([r.p_value for r in results])
@@ -468,8 +484,9 @@ class EconometricEngine:
         # 3. Target di Rischio o Concentrazione
         target_col = mapping.target_col
         if target_col and df[target_col].nunique() == 2:
-            classes = sorted(df[target_col].dropna().unique())
-            rate = float((df[target_col] == classes[1]).mean() * 100.0)
+            valid_target = df[target_col].dropna()
+            classes = sorted(valid_target.unique())
+            rate = float((valid_target == classes[1]).mean() * 100.0)
             rate_val = f"{rate:.1f}%" if lang == "en" else f"{rate:.1f}%".replace(".", ",")
             kpis.append(DynamicKPIItem(
                 label="Risk Incidence" if lang == "en" else "Incidenza Rischio",

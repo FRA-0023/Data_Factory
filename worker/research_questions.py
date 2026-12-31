@@ -37,22 +37,25 @@ def _eval_criterion(actual_value: Optional[float], criterion: FalsificationCrite
     op = criterion.operator
     thresh = criterion.threshold
 
+    matched = False
     if op == "<":
-        return actual_value < thresh
+        matched = actual_value < thresh
     elif op == "<=":
-        return actual_value <= thresh
+        matched = actual_value <= thresh
     elif op == ">":
-        return actual_value > thresh
+        matched = actual_value > thresh
     elif op == ">=":
-        return actual_value >= thresh
+        matched = actual_value >= thresh
     elif op == "==":
-        return abs(actual_value - thresh) < 1e-6
+        matched = abs(actual_value - thresh) < 1e-6
     elif op == "!=":
-        return abs(actual_value - thresh) >= 1e-6
+        matched = abs(actual_value - thresh) >= 1e-6
     elif op == "between":
         upper = criterion.upper_threshold if criterion.upper_threshold is not None else thresh
-        return thresh <= actual_value <= upper
-    return False
+        matched = thresh <= actual_value <= upper
+    else:
+        return False
+    return matched if criterion.reject_null_if else (not matched)
 
 
 class ResearchProtocolCompiler:
@@ -433,21 +436,21 @@ class ResearchProtocolEvaluator:
 
         elif estimator == "gini_concentration":
             statistic_name = "gini_coefficient"
-            if dossier.concentration:
+            if dossier.concentration and dossier.concentration.gini_coefficient is not None:
                 observed_statistic = dossier.concentration.gini_coefficient
                 p_val = 0.001 if observed_statistic > 0.3 else 0.50
 
         elif estimator == "rfm_segmentation":
             statistic_name = "historical_clv_estimate"
             if dossier.rfm_analysis:
-                observed_statistic = dossier.rfm_analysis.estimated_historical_clv
+                observed_statistic = dossier.rfm_analysis.mean_clv_historical
                 p_val = 0.01
 
         elif estimator == "timeseries_decomposition":
             statistic_name = "cagr_pct"
             if dossier.time_series_analysis:
-                observed_statistic = dossier.time_series_analysis.cagr_pct
-                p_val = dossier.time_series_analysis.adf_p_value_proxy
+                observed_statistic = dossier.time_series_analysis.growth_cagr_pct
+                p_val = 0.01 if dossier.time_series_analysis.is_stationary_adf_proxy else 0.50
 
         elif estimator == "unit_economics_pareto":
             statistic_name = "overall_margin_ratio_pct"

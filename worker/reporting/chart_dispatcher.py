@@ -190,19 +190,6 @@ def parse_and_generate_charts(
                     title=spec.get("title"),
                     takeaway=spec.get("takeaway")
                 )
-            elif ctype == "rfm_segments":
-                c_col = spec.get("cat_col", "segment")
-                m_col = spec.get("metric_col", profile.get("metric_col"))
-                if c_col in df.columns and m_col in df.columns:
-                    res = toolkit.plot_category_ranking(
-                        df,
-                        cat_col=c_col,
-                        metric_col=m_col,
-                        top_n=spec.get("top_n", 7),
-                        unit=spec.get("unit", "€"),
-                        title=spec.get("title"),
-                        takeaway=spec.get("takeaway")
-                    )
             elif ctype == "specification_curve":
                 res = toolkit.plot_specification_curve(
                     raw_curve if raw_curve is not None else df,

@@ -11,25 +11,34 @@ import time
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
+from urllib.parse import urlparse
+
 import httpx
 
 from worker.security import redact_secrets, validate_outbound_url
 
 logger = logging.getLogger("data_factory.llm_client")
 
-_LOCAL_ENDPOINT_HINTS = (
+_LOCAL_ENDPOINT_HOSTS = {
     "localhost",
     "127.0.0.1",
+    "::1",
     "0.0.0.0",
     "host.docker.internal",
     "ollama",
     "vllm",
-)
+}
 
 
 def is_local_llm_endpoint(base_url: str) -> bool:
-    low = (base_url or "").lower()
-    return any(hint in low for hint in _LOCAL_ENDPOINT_HINTS)
+    """Identifica endpoint locali confrontando il solo hostname estratto dall'URL."""
+    try:
+        hostname = (urlparse((base_url or "").strip()).hostname or "").lower()
+    except Exception:
+        return False
+    if not hostname:
+        return False
+    return hostname in _LOCAL_ENDPOINT_HOSTS or hostname.endswith(".localhost")
 
 
 @dataclass
@@ -106,6 +115,24 @@ class LLMClient:
         self.config = config
         self.inter_call_delay = inter_call_delay
         self._last_call_timestamp: float = 0.0
+        self._timeout_config = httpx.Timeout(connect=10.0, read=60.0, write=10.0, pool=10.0)
+        self._http_client: Optional[httpx.Client] = None
+
+    def _get_client(self) -> httpx.Client:
+        if self._http_client is None or self._http_client.is_closed:
+            self._http_client = httpx.Client(timeout=self._timeout_config)
+        return self._http_client
+
+    def close(self) -> None:
+        if self._http_client is not None and not self._http_client.is_closed:
+            self._http_client.close()
+            self._http_client = None
+
+    def __del__(self) -> None:
+        try:
+            self.close()
+        except Exception:
+            pass
 
     def chat_completion(
         self,
@@ -138,76 +165,75 @@ class LLMClient:
                 payload["tool_choice"] = tool_choice
 
         url = f"{self.config.base_url}/chat/completions"
-        timeout_config = httpx.Timeout(connect=10.0, read=60.0, write=10.0, pool=10.0)
         last_exception: Optional[Exception] = None
         last_error_detail: Optional[str] = None
+        client = self._get_client()
 
-        with httpx.Client(timeout=timeout_config) as client:
-            for attempt in range(1, max_retries + 1):
-                now = time.time()
-                elapsed = now - self._last_call_timestamp
-                if elapsed < self.inter_call_delay:
-                    time.sleep(self.inter_call_delay - elapsed)
-                self._last_call_timestamp = time.time()
+        for attempt in range(1, max_retries + 1):
+            now = time.time()
+            elapsed = now - self._last_call_timestamp
+            if elapsed < self.inter_call_delay:
+                time.sleep(self.inter_call_delay - elapsed)
+            self._last_call_timestamp = time.time()
 
-                try:
-                    response = client.post(url, headers=headers, json=payload)
+            try:
+                response = client.post(url, headers=headers, json=payload)
 
-                    if response.status_code == 429:
-                        last_error_detail = f"HTTP 429 Rate Limit: {redact_secrets(response.text)}"
-                        retry_after = response.headers.get("retry-after")
-                        try:
-                            retry_val = float(retry_after) if retry_after else 0.0
-                        except ValueError:
-                            retry_val = 0.0
-                        base_wait = 4.0 * (1.8 ** (attempt - 1))
-                        wait_seconds = max(retry_val, base_wait) + (attempt * 0.5)
-                        logger.warning(
-                            f"Rate limit raggiunto (HTTP 429). Attesa di decongestione: {wait_seconds:.1f}s. "
-                            f"Tentativo {attempt}/{max_retries}..."
+                if response.status_code == 429:
+                    last_error_detail = f"HTTP 429 Rate Limit: {redact_secrets(response.text)}"
+                    retry_after = response.headers.get("retry-after")
+                    try:
+                        retry_val = float(retry_after) if retry_after else 0.0
+                    except ValueError:
+                        retry_val = 0.0
+                    base_wait = 4.0 * (1.8 ** (attempt - 1))
+                    wait_seconds = max(retry_val, base_wait) + (attempt * 0.5)
+                    logger.warning(
+                        f"Rate limit raggiunto (HTTP 429). Attesa di decongestione: {wait_seconds:.1f}s. "
+                        f"Tentativo {attempt}/{max_retries}..."
+                    )
+                    time.sleep(wait_seconds)
+                    continue
+
+                if response.status_code in (502, 503, 504):
+                    last_error_detail = f"HTTP {response.status_code}: {redact_secrets(response.text)}"
+                    if (
+                        "generativelanguage.googleapis.com" in self.config.base_url
+                        and payload.get("model") != "gemini-2.5-flash-lite"
+                    ):
+                        logger.info(
+                            f"Fallback antifragile: passaggio automatico da {payload.get('model')} "
+                            f"a gemini-2.5-flash-lite su HTTP {response.status_code}."
                         )
-                        time.sleep(wait_seconds)
-                        continue
-
-                    if response.status_code in (502, 503, 504):
-                        last_error_detail = f"HTTP {response.status_code}: {redact_secrets(response.text)}"
-                        if (
-                            "generativelanguage.googleapis.com" in self.config.base_url
-                            and payload.get("model") != "gemini-2.5-flash-lite"
-                        ):
-                            logger.info(
-                                f"Fallback antifragile: passaggio automatico da {payload.get('model')} "
-                                f"a gemini-2.5-flash-lite su HTTP {response.status_code}."
-                            )
-                            payload["model"] = "gemini-2.5-flash-lite"
-                            self.config.model = "gemini-2.5-flash-lite"
-                        wait_seconds = 3.0 * attempt
-                        logger.warning(
-                            f"Risposta transitoria server ({response.status_code}). "
-                            f"Tentativo {attempt}/{max_retries}. Attesa {wait_seconds:.1f}s..."
-                        )
-                        time.sleep(wait_seconds)
-                        continue
-
-                    if response.status_code != 200:
-                        raise RuntimeError(
-                            f"Errore chiamata API LLM ({response.status_code}): {redact_secrets(response.text)}"
-                        )
-
-                    data = response.json()
-                    choices = data.get("choices")
-                    if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
-                        raise RuntimeError(f"Risposta API LLM priva di 'choices' validi: {data}")
-                    return data
-
-                except (httpx.TimeoutException, httpx.NetworkError) as exc:
-                    last_exception = exc
+                        payload["model"] = "gemini-2.5-flash-lite"
+                        self.config.model = "gemini-2.5-flash-lite"
                     wait_seconds = 3.0 * attempt
                     logger.warning(
-                        f"Timeout o errore di rete verso API LLM ({type(exc).__name__}). "
+                        f"Risposta transitoria server ({response.status_code}). "
                         f"Tentativo {attempt}/{max_retries}. Attesa {wait_seconds:.1f}s..."
                     )
                     time.sleep(wait_seconds)
+                    continue
+
+                if response.status_code != 200:
+                    raise RuntimeError(
+                        f"Errore chiamata API LLM ({response.status_code}): {redact_secrets(response.text)}"
+                    )
+
+                data = response.json()
+                choices = data.get("choices")
+                if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+                    raise RuntimeError(f"Risposta API LLM priva di 'choices' validi: {data}")
+                return data
+
+            except (httpx.TimeoutException, httpx.NetworkError) as exc:
+                last_exception = exc
+                wait_seconds = 3.0 * attempt
+                logger.warning(
+                    f"Timeout o errore di rete verso API LLM ({type(exc).__name__}). "
+                    f"Tentativo {attempt}/{max_retries}. Attesa {wait_seconds:.1f}s..."
+                )
+                time.sleep(wait_seconds)
 
         raise RuntimeError(
             f"Chiamata API LLM fallita dopo {max_retries} tentativi. "

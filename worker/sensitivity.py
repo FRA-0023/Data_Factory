@@ -37,6 +37,8 @@ def compute_oster_bounds(
         if shift < 1e-9:
             delta_val = 99.99 if (r2_c > r2_u + 1e-9 and abs(beta_controlled) > 1e-12) else None
             return round(r_max, 4), delta_val, round(beta_controlled, 6), abs(beta_controlled) > 1e-12
+        if r2_c >= 1.0 - 1e-9 and abs(beta_controlled) > 1e-12:
+            return round(r_max, 4), 99.99, round(beta_controlled, 6), True
         return round(r_max, 4), None, round(beta_controlled, 6), False
 
     r2_ratio = (r_max - r2_c) / (r2_c - r2_u)
@@ -64,7 +66,12 @@ def _generate_control_subsets(controls: List[str], max_subsets: int = 16) -> Lis
     k = len(controls)
     if k <= 4:
         all_subs = [list(c) for r in range(k + 1) for c in combinations(controls, r)]
-        return all_subs[:max_subsets]
+        if len(all_subs) <= max_subsets:
+            return all_subs
+        trimmed = all_subs[: max(1, max_subsets - 1)]
+        if list(controls) not in trimmed:
+            trimmed.append(list(controls))
+        return trimmed
 
     subsets: List[List[str]] = [[]]
     for c in controls:
@@ -153,13 +160,13 @@ def compute_specification_curve(
     )
 
     subsets = _generate_control_subsets(valid_controls, max_subsets=max_control_subsets)
-    has_clusters = bool(cluster_col and cluster_col in df.columns and df[cluster_col].dropna().nunique() >= 5)
+    has_clusters = bool(cluster_col and cluster_col in common_df.columns and common_df[cluster_col].dropna().nunique() >= 5)
     se_modes: List[Optional[str]] = [None, cluster_col] if has_clusters else [None]
 
     runs: List[SingleSpecificationRun] = []
     idx = 1
     for w_lvl in winsor_levels:
-        work_df = _winsorize_frame(df, [dependent_var, treatment_var] + valid_controls, w_lvl)
+        work_df = _winsorize_frame(common_df, [dependent_var, treatment_var] + valid_controls, w_lvl)
         for ctrl_sub in subsets:
             for cl_arg in se_modes:
                 res = compute_ols_robust(work_df, dependent_var, [treatment_var] + ctrl_sub, cluster_col=cl_arg)

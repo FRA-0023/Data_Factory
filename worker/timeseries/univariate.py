@@ -103,8 +103,12 @@ def run_univariate_arma(
 
     series_for_acf = np.diff(y, n=d_used) if d_used > 0 else y
     nlags_acf = max(2, min(20, (len(series_for_acf) // 2) - 1))
-    acf_vals = [float(v) for v in acf(series_for_acf, nlags=nlags_acf, fft=False)]
-    pacf_vals = [float(v) for v in pacf(series_for_acf, nlags=nlags_acf, method="ywm")]
+    if float(np.std(series_for_acf)) < 1e-12:
+        acf_vals = [1.0] + [0.0] * nlags_acf
+        pacf_vals = [1.0] + [0.0] * nlags_acf
+    else:
+        acf_vals = [float(v) for v in acf(series_for_acf, nlags=nlags_acf, fft=False)]
+        pacf_vals = [float(v) for v in pacf(series_for_acf, nlags=nlags_acf, method="ywm")]
 
     candidates: List[ARMAModelCandidate] = []
     fitted_models: Dict[Tuple[int, int, int], Any] = {}

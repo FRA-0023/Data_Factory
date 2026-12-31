@@ -87,12 +87,16 @@ def benjamini_hochberg(p_values: List[float]) -> List[float]:
 
 def compute_vif_table(df: pd.DataFrame, cols: List[str]) -> List[VIFEntry]:
     """VIF_j = (R^-1)_jj dalla matrice di correlazione, con pseudo-inversa se quasi singolare."""
-    if len(cols) < 2:
+    valid_cols = [c for c in cols if c in df.columns]
+    if len(valid_cols) < 2:
         return []
-    data = df[cols].dropna()
-    if len(data) < len(cols) + 2:
+    data = df[valid_cols].replace([np.inf, -np.inf], np.nan).dropna()
+    if len(data) < len(valid_cols) + 2:
         return []
-    corr = np.corrcoef(data.values, rowvar=False)
+    active_cols = [c for c in valid_cols if float(data[c].std(ddof=0)) > 1e-12]
+    if len(active_cols) < 2:
+        return []
+    corr = np.corrcoef(data[active_cols].values, rowvar=False)
     if not np.all(np.isfinite(corr)):
         return []
     try:
@@ -103,7 +107,7 @@ def compute_vif_table(df: pd.DataFrame, cols: List[str]) -> List[VIFEntry]:
     except np.linalg.LinAlgError:
         inv = np.linalg.pinv(corr)
     out = []
-    for j, col in enumerate(cols):
+    for j, col in enumerate(active_cols):
         vif = float(max(inv[j, j], 1.0))
         status = "OK" if vif < 5 else ("MODERATA" if vif < 10 else "CRITICA")
         out.append(VIFEntry(feature=col, vif=round(vif, 3), tolerance=round(1.0 / vif, 4), status=status))
@@ -117,13 +121,17 @@ def compute_ols_robust(
     cluster_col: Optional[str] = None,
 ) -> Optional[OLSRegressionResult]:
     """OLS con errori standard HC3, oppure CR1 clusterizzati se i cluster sono almeno 5."""
-    cols = [dependent_var] + predictors + ([cluster_col] if cluster_col else [])
-    data = df[cols].dropna()
-    n, k = len(data), len(predictors) + 1
+    unique_predictors = list(dict.fromkeys(predictors))
+    cols = list(dict.fromkeys([dependent_var] + unique_predictors + ([cluster_col] if cluster_col else [])))
+    data = df[cols].copy()
+    num_cols = list(dict.fromkeys([dependent_var] + unique_predictors))
+    data[num_cols] = data[num_cols].replace([np.inf, -np.inf], np.nan)
+    data = data.dropna()
+    n, k = len(data), len(unique_predictors) + 1
     if n <= k + 1:
         return None
     y = data[dependent_var].values.astype(float)
-    X = np.column_stack([np.ones(n), data[predictors].values.astype(float)])
+    X = np.column_stack([np.ones(n), data[unique_predictors].values.astype(float)])
 
     # Verifica esplicita del rango e del numero di condizionamento per evitare che la pseudo-inversa mascheri una perdita di identificazione strutturale.
     rank = int(np.linalg.matrix_rank(X))
@@ -158,14 +166,12 @@ def compute_ols_robust(
     n_clusters = None
     se_type = "HC3"
     if cluster_col and data[cluster_col].nunique() >= 5:
-        # Stimatore sandwich clusterizzato CR1 di Cameron-Miller: aggrega i gradienti all'interno di ciascun gruppo per neutralizzare l'autocorrelazione intra-cluster con correzione per piccoli campioni.
-        groups = data[cluster_col].values
-        n_clusters = int(len(np.unique(groups)))
-        meat = np.zeros((k, k))
-        for g in np.unique(groups):
-            idx = groups == g
-            s = X[idx].T @ resid[idx]
-            meat += np.outer(s, s)
+        # Aggregazione per cluster in O(N) tramite factorize + bincount per evitare scansioni O(G*N)
+        codes, uniques = pd.factorize(data[cluster_col], sort=False)
+        n_clusters = int(len(uniques))
+        scores = X * resid[:, None]
+        cluster_scores = np.column_stack([np.bincount(codes, weights=scores[:, j], minlength=n_clusters) for j in range(k)])
+        meat = cluster_scores.T @ cluster_scores
         corr = (n_clusters / (n_clusters - 1.0)) * ((n - 1.0) / (n - k))
         cov = corr * xtx_inv @ meat @ xtx_inv
         se_type = "CR1_clustered"
@@ -183,7 +189,7 @@ def compute_ols_robust(
 
     se = np.sqrt(np.clip(np.diag(cov), 0, None))
     tcrit = stats.t.ppf(0.975, dof)
-    terms = ["intercept"] + predictors
+    terms = ["intercept"] + unique_predictors
     coefs = []
     for i, term in enumerate(terms):
         t_stat = float(beta[i] / se[i]) if se[i] > 0 else 0.0
@@ -294,6 +300,7 @@ def compute_cohort_did(
     event_cells: Dict[int, List[Tuple[float, int, pd.Series]]] = {}
     pre_p_values: List[float] = []
 
+    valid_cohorts: set[Any] = set()
     for g in cohorts:
         g_units = set(first_treat[first_treat == g].index)
         pre_times = [t_val for t_val in times if t_val < g]
@@ -303,6 +310,7 @@ def compute_cohort_did(
         base_t = pre_times[-1]
         if base_t not in wide.columns:
             continue
+        valid_cohorts.add(g)
         g_idx = time_to_idx[g] if g in time_to_idx else time_to_idx[post_times[0]]
 
         # Valutazione pre-trend per ogni periodo antecedente al periodo base della coorte
@@ -401,9 +409,9 @@ def compute_cohort_did(
         pre_p = float(min(1.0, min(pre_p_values) * len(pre_p_values)))
         plausible = bool(pre_p >= 0.05)
 
-    treated_units_valid = len({u for c in cohorts for u in first_treat[first_treat == c].index if u in wide.index})
+    treated_units_valid = len({u for c in valid_cohorts for u in first_treat[first_treat == c].index if u in wide.index})
     valid_controls_count = int(wide.index.isin(controls).sum())
-    variant = "callaway_santanna_2x2" if (len(cohorts) == 1 and len(post_cells) == 1) else "callaway_santanna_staggered"
+    variant = "callaway_santanna_2x2" if (len(valid_cohorts) == 1 and len(post_cells) == 1) else "callaway_santanna_staggered"
 
     return CohortDiDResult(
         outcome_col=outcome_col,

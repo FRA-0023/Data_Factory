@@ -58,7 +58,8 @@ def compute_rfm_analysis(
     """
     subset = df[[entity_col, time_col, monetary_col]].dropna().copy()
     subset[time_col] = pd.to_datetime(subset[time_col], errors="coerce")
-    subset = subset.dropna(subset=[time_col])
+    subset[monetary_col] = pd.to_numeric(subset[monetary_col], errors="coerce")
+    subset = subset.dropna(subset=[time_col, monetary_col])
 
     if subset.empty:
         raise ValueError(f"Dati insufficienti per l'analisi RFM su {entity_col}, {time_col}, {monetary_col}")
@@ -91,39 +92,45 @@ def compute_rfm_analysis(
         grouped["f_score"] = 3
         grouped["m_score"] = 3
 
-    # Mappatura segmenti
-    def _assign_segment(row: pd.Series) -> str:
-        r, f, m = row["r_score"], row["f_score"], row["m_score"]
-        if lang == "it":
-            if r >= 4 and f >= 3 and m >= 3:
-                return "Campioni VIP"
-            if r >= 3 and f >= 3:
-                return "Clienti Fedeli"
-            if r >= 4 and f == 1:
-                return "Nuovi Clienti"
-            if r >= 3 and f <= 2:
-                return "Potenziali Fedeli"
-            if r <= 2 and f >= 3:
-                return "A Rischio Abbandono"
-            if r <= 2 and f <= 2:
-                return "Dormienti e Persi"
-            return "In Attenzione"
-        else:
-            if r >= 4 and f >= 3 and m >= 3:
-                return "VIP Champions"
-            if r >= 3 and f >= 3:
-                return "Loyal Customers"
-            if r >= 4 and f == 1:
-                return "New Customers"
-            if r >= 3 and f <= 2:
-                return "Potential Loyalists"
-            if r <= 2 and f >= 3:
-                return "At Risk"
-            if r <= 2 and f <= 2:
-                return "Hibernating and Lost"
-            return "Need Attention"
-
-    grouped["segment"] = grouped.apply(_assign_segment, axis=1)
+    r = grouped["r_score"].values
+    f = grouped["f_score"].values
+    m = grouped["m_score"].values
+    if lang == "it":
+        conds = [
+            (r >= 4) & (f >= 3) & (m >= 3),
+            (r >= 3) & (f >= 3),
+            (r >= 4) & (f == 1),
+            (r >= 3) & (f <= 2),
+            (r <= 2) & (f >= 3),
+            (r <= 2) & (f <= 2),
+        ]
+        choices = [
+            "Campioni VIP",
+            "Clienti Fedeli",
+            "Nuovi Clienti",
+            "Potenziali Fedeli",
+            "A Rischio Abbandono",
+            "Dormienti e Persi",
+        ]
+        grouped["segment"] = np.select(conds, choices, default="In Attenzione")
+    else:
+        conds = [
+            (r >= 4) & (f >= 3) & (m >= 3),
+            (r >= 3) & (f >= 3),
+            (r >= 4) & (f == 1),
+            (r >= 3) & (f <= 2),
+            (r <= 2) & (f >= 3),
+            (r <= 2) & (f <= 2),
+        ]
+        choices = [
+            "VIP Champions",
+            "Loyal Customers",
+            "New Customers",
+            "Potential Loyalists",
+            "At Risk",
+            "Hibernating and Lost",
+        ]
+        grouped["segment"] = np.select(conds, choices, default="Need Attention")
 
     total_monetary_overall = float(grouped["monetary"].sum())
     segment_metrics: List[RFMSegmentMetric] = []
@@ -216,17 +223,21 @@ def compute_time_series_analysis(
             resample_freq = "YE"
             freq_label = "annuale" if lang == "it" else "yearly"
     else:
-        resample_freq = freq
-        norm_f = freq.upper()
+        norm_f = freq.upper().strip()
         if norm_f in ("D", "DAY", "DAILY"):
+            resample_freq = "D"
             freq_label = "giornaliera" if lang == "it" else "daily"
         elif norm_f in ("W", "WEEK", "WEEKLY"):
+            resample_freq = "W"
             freq_label = "settimanale" if lang == "it" else "weekly"
         elif norm_f in ("M", "ME", "MS", "MONTH", "MONTHLY"):
+            resample_freq = "ME"
             freq_label = "mensile" if lang == "it" else "monthly"
         elif norm_f in ("Y", "YE", "YS", "YEAR", "YEARLY"):
+            resample_freq = "YE"
             freq_label = "annuale" if lang == "it" else "yearly"
         else:
+            resample_freq = freq
             freq_label = freq
 
     # Aggregazione serie
@@ -301,7 +312,8 @@ def compute_time_series_analysis(
         tr = float(trend_series.loc[dt_idx])
         seas = float(seasonal_factors.loc[dt_idx])
         resid = float(val - tr)
-        period_str = dt_idx.strftime("%Y-%m-%d" if resample_freq == "D" else "%Y-%m")
+        period_fmt = "%Y-%m-%d" if resample_freq == "D" else ("%Y-W%W" if resample_freq == "W" else "%Y-%m")
+        period_str = dt_idx.strftime(period_fmt)
         history_points.append(TimeSeriesDecompositionPoint(
             period=period_str,
             observed=round(float(val), 2),
@@ -376,6 +388,8 @@ def compute_unit_economics(
 
     total_rev = float(subset[revenue_col].sum())
 
+    if units_col and units_col in subset.columns:
+        subset[units_col] = pd.to_numeric(subset[units_col], errors="coerce").fillna(0.0)
     # Se la colonna costo non e presente, verifichiamo la presenza di una proxy nei dati
     if cost_col and cost_col in subset.columns:
         subset[cost_col] = pd.to_numeric(subset[cost_col], errors="coerce").fillna(0.0)
@@ -548,10 +562,15 @@ def attach_modular_analytics(
             pass
 
     # 3. Unit Economics
+    discount_col = unitecon_cfg and unitecon_cfg.get("discount_col")
+    if not discount_col:
+        ratio_cols = mapping.get_columns_by_role(EconomicRole.ECONOMIC_RATIO)
+        discount_col = next((c for c in ratio_cols if any(k in c.lower() for k in ("discount", "sconto"))), None)
     if (run_all or module == "unitecon") and rev_col:
         try:
             dossier.unit_economics = compute_unit_economics(
-                df, revenue_col=rev_col, cost_col=cost_col, category_col=cat_col, units_col=units_col, lang=lang
+                df, revenue_col=rev_col, cost_col=cost_col, category_col=cat_col,
+                units_col=units_col, discount_col=discount_col, lang=lang
             )
             dossier.ground_truth_facts.append(
                 f"Struttura Unit Economics: margine di contribuzione complessivo {dossier.unit_economics.overall_margin_ratio_pct}% "

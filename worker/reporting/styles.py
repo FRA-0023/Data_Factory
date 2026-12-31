@@ -11,6 +11,19 @@ from worker.charts import (
 )
 
 
+def _escape_css_string(value: str) -> str:
+    """Sanitizza stringhe dinamiche interpolate in content CSS dentro <style>."""
+    return (
+        str(value)
+        .replace("\\", "\\\\")
+        .replace('"', '\\"')
+        .replace("<", "\\3c ")
+        .replace(">", "\\3e ")
+        .replace("\n", " ")
+        .replace("\r", " ")
+    )
+
+
 def build_report_css(
     *,
     m_top: float,
@@ -25,12 +38,14 @@ def build_report_css(
     table_pt: float,
 ) -> str:
     """Restituisce il blocco <style>...</style> per la gabbia editoriale A4."""
+    safe_footer = _escape_css_string(footer_label)
+    safe_page = _escape_css_string(page_label)
     return f"""<style>
     @page {{
         size: A4 portrait;
         margin: {m_top}mm {m_right}mm {m_bottom}mm {m_left}mm;
         @bottom-left {{
-            content: "{footer_label}";
+            content: "{safe_footer}";
             font-family: 'Inter', -apple-system, sans-serif;
             font-size: 7.5pt;
             color: {COLOR_SLATE_MUTED};
@@ -38,7 +53,7 @@ def build_report_css(
             padding-top: 4px;
         }}
         @bottom-right {{
-            content: "{page_label} " counter(page);
+            content: "{safe_page} " counter(page);
             font-family: 'Inter', -apple-system, sans-serif;
             font-size: 7.5pt;
             color: {COLOR_SLATE_MUTED};

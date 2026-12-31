@@ -49,13 +49,15 @@ def prepare_time_series_frame(
     work = work.dropna(subset=[time_col])
     for col in value_cols:
         work[col] = pd.to_numeric(work[col], errors="coerce")
+    num_cols = list(value_cols)
+    work[num_cols] = work[num_cols].replace([np.inf, -np.inf], np.nan)
 
     work = work.sort_values(time_col, ascending=True)
 
     # Aggregazione deterministica su timestamp duplicati per preservare l'unicità dell'indice temporale
     if work[time_col].duplicated().any():
         if agg == "sum":
-            work = work.groupby(time_col, as_index=False)[list(value_cols)].sum()
+            work = work.groupby(time_col, as_index=False)[list(value_cols)].sum(min_count=1)
         elif agg == "last":
             work = work.groupby(time_col, as_index=False)[list(value_cols)].last()
         else:
@@ -164,6 +166,16 @@ def _safe_kpss(
         warnings.simplefilter("ignore", category=InterpolationWarning)
         warnings.simplefilter("ignore", category=UserWarning)
         stat, pval, lags, crit = kpss(arr, regression=spec, nlags="auto")
+
+    if not (np.isfinite(stat) and np.isfinite(pval)):
+        return KPSSTestResult(
+            spec=spec,
+            statistic=0.0,
+            p_value=0.10,
+            lags_used=int(lags) if np.isfinite(lags) else 0,
+            critical_values={k: float(v) for k, v in crit.items()},
+            reject_stationarity_5pct=False,
+        )
 
     return KPSSTestResult(
         spec=spec,

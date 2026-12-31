@@ -109,7 +109,7 @@ def compute_ardl_irf_comparison(
         )
         p_stat = max(1, max(sel_stat.ar_lags or [1]))
         q_stat = {
-            str(c): max(0, max(sel_stat.dl_lags.get(str(c), [0]))) if sel_stat.dl_lags else 0
+            str(c): max(0, max((sel_stat.dl_lags or {}).get(str(c)) or [0]))
             for c in regressors
         }
         mod_stat = ARDL(
@@ -225,6 +225,8 @@ def run_multivariate_timeseries(
     5. Stima ARDL/UECM e Bounds Test di Pesaran, Shin & Smith (2001).
     6. Test multivariato di Johansen sul rango di cointegrazione.
     """
+    if not regressors:
+        raise ValueError("Specificare almeno un regressore per la stima multivariata.")
     all_vars = [dependent_var, *regressors]
     clean_df, _, freq_label = prepare_time_series_frame(
         df, time_col=time_col, value_cols=all_vars, freq=freq, min_obs=20

@@ -47,8 +47,8 @@ def _detect_candidate_features(
     for col in df.columns:
         if col in excluded:
             continue
-        if pd.api.types.is_numeric_dtype(df[col]):
-            clean = df[col].dropna()
+        if pd.api.types.is_numeric_dtype(df[col]) and not pd.api.types.is_bool_dtype(df[col]):
+            clean = df[col].replace([np.inf, -np.inf], np.nan).dropna()
             if len(clean.unique()) >= min_unique and clean.std() > 1e-9:
                 candidates.append(col)
     return candidates
@@ -66,11 +66,17 @@ def compute_unsupervised_clustering(
     Esegue il clustering continuo selezionando deterministicamente il valore ottimo di k.
     Massimizza il Silhouette Score su intervallo ammissibile ed estrae i profili caratterizzanti.
     """
-    features = feature_cols or _detect_candidate_features(df)
+    if feature_cols:
+        features = [
+            c for c in feature_cols
+            if c in df.columns and pd.api.types.is_numeric_dtype(df[c]) and not pd.api.types.is_bool_dtype(df[c])
+        ]
+    else:
+        features = _detect_candidate_features(df)
     if len(features) < 2:
         raise ValueError("Sono necessarie almeno due feature numeriche per il clustering continuo.")
 
-    sub = df[features].dropna().copy()
+    sub = df[features].replace([np.inf, -np.inf], np.nan).dropna().copy()
     n_samples = len(sub)
     if n_samples < 15:
         raise ValueError(f"Campione insufficiente ({n_samples} osservazioni) per il clustering.")
@@ -86,13 +92,14 @@ def compute_unsupervised_clustering(
     best_k = min_k
     best_score = -1.0
     best_labels = np.zeros(n_samples, dtype=int)
+    sil_sample_size = 10_000 if n_samples > 10_000 else None
 
     for k in range(min_k, max_k + 1):
         km = KMeans(n_clusters=k, n_init=10, random_state=random_state)
         labels = km.fit_predict(x_scaled)
         if len(np.unique(labels)) < 2:
             continue
-        score = float(silhouette_score(x_scaled, labels))
+        score = float(silhouette_score(x_scaled, labels, sample_size=sil_sample_size, random_state=random_state))
         if score > best_score:
             best_score = score
             best_k = k
@@ -103,8 +110,10 @@ def compute_unsupervised_clustering(
 
     clusters_list: List[ClusterSegmentMetric] = []
     cluster_summaries: List[str] = []
+    active_cluster_ids = sorted(int(c) for c in np.unique(best_labels))
+    best_k = len(active_cluster_ids)
 
-    for c_id in range(best_k):
+    for c_id in active_cluster_ids:
         c_mask = sub["_cluster"] == c_id
         c_size = int(c_mask.sum())
         c_share = (c_size / n_samples) * 100.0
@@ -188,23 +197,28 @@ def compute_supervised_classification(
     if target_col not in df.columns:
         raise ValueError(f"Colonna target {target_col} assente nel dataset.")
 
-    y_raw = df[target_col].dropna()
-    unique_vals = list(y_raw.unique())
-    if len(unique_vals) != 2:
-        raise ValueError(f"Il target {target_col} deve presentare esattamente due classi (rilevate: {len(unique_vals)}).")
-
-    pos_val = unique_vals[1] if 1 in unique_vals else unique_vals[0]
-    if 1 in unique_vals and 0 in unique_vals:
-        pos_val = 1
-
-    features = feature_cols or _detect_candidate_features(df, excluded_cols=[target_col])
+    if feature_cols:
+        features = [
+            c for c in feature_cols
+            if c in df.columns and c != target_col and pd.api.types.is_numeric_dtype(df[c]) and not pd.api.types.is_bool_dtype(df[c])
+        ]
+    else:
+        features = _detect_candidate_features(df, excluded_cols=[target_col])
     if not features:
         raise ValueError("Nessuna variabile esplicativa idonea individuata per la classificazione.")
 
-    sub = df[[target_col] + features].dropna().copy()
+    sub = df[[target_col] + features].copy()
+    sub[features] = sub[features].replace([np.inf, -np.inf], np.nan)
+    sub = sub.dropna().copy()
     n_samples = len(sub)
     if n_samples < 30:
         raise ValueError(f"Campione troppo ridotto ({n_samples} osservazioni) per la classificazione probabilistica.")
+
+    unique_vals = sorted(sub[target_col].unique(), key=str)
+    if len(unique_vals) != 2:
+        raise ValueError(f"Il target {target_col} deve presentare esattamente due classi (rilevate: {len(unique_vals)}).")
+
+    pos_val = 1 if (1 in unique_vals and 0 in unique_vals) else unique_vals[-1]
 
     y = (sub[target_col] == pos_val).astype(int).values
     x = sub[features].values
@@ -221,7 +235,8 @@ def compute_supervised_classification(
         clf = LogisticRegression(random_state=random_state, max_iter=1000)
         model_name = "LogisticRegression"
 
-    cv_folds = min(5, max(2, min(int(np.sum(y)), int(np.sum(1 - y)))))
+    minority_count = min(int(np.sum(y)), int(np.sum(1 - y)))
+    cv_folds = min(5, minority_count)
     if cv_folds >= 2:
         cv = StratifiedKFold(n_splits=cv_folds, shuffle=True, random_state=random_state)
         oof_probs = cross_val_predict(clf, x, y, cv=cv, method="predict_proba")[:, 1]
@@ -298,17 +313,35 @@ def compute_supervised_clustering(
     if target_col not in df.columns:
         raise ValueError(f"Colonna target {target_col} assente nel dataset.")
 
-    features = feature_cols or _detect_candidate_features(df, excluded_cols=[target_col])
+    if feature_cols:
+        features = [
+            c for c in feature_cols
+            if c in df.columns and c != target_col and pd.api.types.is_numeric_dtype(df[c]) and not pd.api.types.is_bool_dtype(df[c])
+        ]
+    else:
+        features = _detect_candidate_features(df, excluded_cols=[target_col])
     if not features:
         raise ValueError("Nessuna feature numerica disponibile per il clustering guidato.")
 
-    sub = df[[target_col] + features].dropna().copy()
+    sub = df[[target_col] + features].copy()
+    sub[features] = sub[features].replace([np.inf, -np.inf], np.nan)
+    sub = sub.dropna().copy()
     n_samples = len(sub)
     if n_samples < 25:
         raise ValueError(f"Campione insufficiente ({n_samples} osservazioni) per segmentazione supervisionata.")
 
-    y_vals = sub[target_col].values
-    is_binary = len(np.unique(y_vals)) == 2
+    raw_y = sub[target_col]
+    unique_y = sorted(raw_y.unique(), key=str)
+    is_binary = len(unique_y) == 2
+    if is_binary:
+        pos_val = 1 if (1 in unique_y and 0 in unique_y) else unique_y[-1]
+        y_vals = (raw_y == pos_val).astype(int).values
+    else:
+        numeric_y = pd.to_numeric(raw_y, errors="coerce")
+        sub = sub.assign(_y_num=numeric_y).dropna(subset=["_y_num"])
+        if len(sub) < 25:
+            raise ValueError(f"Campione insufficiente ({len(sub)} osservazioni) per segmentazione supervisionata.")
+        y_vals = sub["_y_num"].values.astype(float)
     x_vals = sub[features].values
     target_overall_mean = float(np.mean(y_vals))
 

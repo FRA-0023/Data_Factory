@@ -29,14 +29,14 @@ def _cce_project_entity(
     merged = df_ent[[time_col, dependent_var, *tv_regs]].merge(cs_means, on=time_col, how="inner")
     h_cols = [c for c in cs_means.columns if c != time_col]
     # Servono almeno (1 + len(h_cols) + len(tv_regs) + 1) osservazioni temporali per entità
-    if len(merged) <= 1 + len(h_cols) + 1:
+    if len(merged) <= 1 + len(h_cols) + len(tv_regs) + 1:
         return None
     y_i = merged[dependent_var].values.astype(float)
     X_i = merged[list(tv_regs)].values.astype(float)
     H_i = np.column_stack([np.ones(len(merged)), merged[h_cols].values.astype(float)])
     h_pinv = np.linalg.pinv(H_i.T @ H_i)
-    M_i = np.eye(len(merged)) - H_i @ h_pinv @ H_i.T
-    return M_i @ X_i, M_i @ y_i
+    proj_coeff = h_pinv @ H_i.T
+    return X_i - H_i @ (proj_coeff @ X_i), y_i - H_i @ (proj_coeff @ y_i)
 
 
 def estimate_ccep(
@@ -224,6 +224,10 @@ def run_pesaran_yamagata_test(
     if fe_out is None:
         return None
     fe_res = fe_out[0]
+    fe_terms = [c.term for c in fe_res.coefficients]
+    if not fe_terms:
+        return None
+    k = len(fe_terms)
     beta_fe = np.array([c.estimate for c in fe_res.coefficients], dtype=float)
 
     num_wfe = np.zeros((k, k), dtype=float)
@@ -235,7 +239,7 @@ def run_pesaran_yamagata_test(
         if t_i <= k + 2:
             continue
         y_i = g[dependent_var].values.astype(float)
-        X_i = g[tv_regs].values.astype(float)
+        X_i = g[fe_terms].values.astype(float)
         M1_y = y_i - np.mean(y_i)
         M1_X = X_i - np.mean(X_i, axis=0)
         if np.linalg.matrix_rank(M1_X) < k:

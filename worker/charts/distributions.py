@@ -97,7 +97,8 @@ class DistributionsChartsMixin:
         threshold: float,
         risk_col: str,
         title: Optional[str] = None,
-        takeaway: Optional[str] = None
+        takeaway: Optional[str] = None,
+        lang: str = "it",
     ) -> Dict[str, str]:
         """
         Pattern 6: Discontinuità / Soglia Critica.
@@ -114,8 +115,9 @@ class DistributionsChartsMixin:
             return {}
 
         thresh_pct = f"{threshold * 100:.0f}%" if threshold < 1 else f"{threshold:g}"
-        label_low = f"{metric_col} ≤ {thresh_pct} (ordinario)"
-        label_high = f"{metric_col} > {thresh_pct} (critico)"
+        is_en = (lang == "en")
+        label_low = f"{metric_col} ≤ {thresh_pct} ({'ordinary' if is_en else 'ordinario'})"
+        label_high = f"{metric_col} > {thresh_pct} ({'critical' if is_en else 'critico'})"
         df_copy["tier"] = df_copy[metric_col].apply(lambda x: label_high if x > threshold else label_low)
 
         tier_summary = df_copy.groupby("tier")[risk_col].mean().reset_index()
@@ -129,7 +131,7 @@ class DistributionsChartsMixin:
         sns.barplot(data=tier_summary, x="tier", y=risk_col, hue="tier", palette=palette, ax=ax, width=0.35, zorder=2, legend=False)
 
         max_r = tier_summary[risk_col].max()
-        ax.set_ylim(0, max_r * 1.25)
+        ax.set_ylim(0, max_r * 1.25 if max_r > 0 else 1.0)
 
         for p in ax.patches:
             h = p.get_height()
@@ -137,15 +139,24 @@ class DistributionsChartsMixin:
                          xytext=(0, 4), textcoords='offset points', fontweight='bold',
                          color=COLOR_ALERT_CRIMSON if h > 0.25 else COLOR_NAVY_PRIMARY, fontsize=9.0)
 
-        chart_title = title or f"Figura: Discontinuità di rischio in corrispondenza della soglia del {thresh_pct}"
+        chart_title = title or (
+            f"Figure: Risk discontinuity at the {thresh_pct} threshold"
+            if is_en
+            else f"Figura: Discontinuità di rischio in corrispondenza della soglia del {thresh_pct}"
+        )
         ax.set_title(chart_title, pad=12)
-        ax.set_xlabel("Soglia di applicazione")
-        ax.set_ylabel(f"Tasso medio di {risk_col.replace('_', ' ')}")
+        ax.set_xlabel("Application threshold" if is_en else "Soglia di applicazione")
+        ax.set_ylabel(
+            f"Mean {risk_col.replace('_', ' ')} rate" if is_en else f"Tasso medio di {risk_col.replace('_', ' ')}"
+        )
         sns.despine(top=True, right=True)
         plt.tight_layout()
 
         default_takeaway = (
-            f"Il superamento della soglia del <strong>{thresh_pct}</strong> innesca un salto discontinuo del rischio. "
+            f"Crossing the <strong>{thresh_pct}</strong> threshold triggers a discontinuous jump in risk. "
+            f"Any exception above this threshold should require prior authorization."
+            if is_en
+            else f"Il superamento della soglia del <strong>{thresh_pct}</strong> innesca un salto discontinuo del rischio. "
             f"È essenziale formalizzare una policy che vincoli qualsiasi deroga oltre tale livello ad autorizzazione preventiva."
         )
 
