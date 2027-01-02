@@ -89,6 +89,52 @@ class RegressionCoefficient(BaseModel):
     ci95_high: float
 
 
+class RemedialEstimatorResult(BaseModel):
+    """Risultato dello stimatore robusto rimediale (Huber M-estimator IRLS) attivato in presenza di outlier influenti."""
+    estimator_name: str = "huber_rlm"
+    tuning_constant: float = 1.345
+    scale_mad: float
+    converged: bool = True
+    n_iter: int = 0
+    max_abs_coef_divergence_pct: Optional[float] = None
+    coefficients: List[RegressionCoefficient] = Field(default_factory=list)
+
+
+class OLSDiagnosticSuite(BaseModel):
+    """Batteria diagnostica completa pre-stima e sui residui pilota OLS (Gauss-Markov e forma funzionale)."""
+    vif_table: List[VIFEntry] = Field(default_factory=list)
+    max_vif: Optional[float] = None
+    collinearity_passed: bool = True
+
+    reset_f_stat: Optional[float] = None
+    reset_p_value: Optional[float] = None
+    linearity_passed: Optional[bool] = None
+
+    bp_lm_stat: Optional[float] = None
+    bp_p_value: Optional[float] = None
+    white_lm_stat: Optional[float] = None
+    white_p_value: Optional[float] = None
+    white_variant: str = "full"
+    homoskedasticity_passed: Optional[bool] = None
+
+    jb_stat: Optional[float] = None
+    jb_p_value: Optional[float] = None
+    shapiro_stat: Optional[float] = None
+    shapiro_p_value: Optional[float] = None
+    normality_passed: Optional[bool] = None
+
+    durbin_watson_stat: Optional[float] = None
+    max_cooks_d: Optional[float] = None
+    influential_obs_count: int = 0
+    influential_obs_pct: float = 0.0
+    max_leverage: Optional[float] = None
+    influential_passed: bool = True
+
+    recommended_estimator: str = "ols_hc3"
+    remedial_actions: List[str] = Field(default_factory=list)
+    warnings: List[str] = Field(default_factory=list)
+
+
 class OLSRegressionResult(BaseModel):
     dependent_var: str
     se_type: str = Field(description="HC3 oppure CR1_clustered")
@@ -102,6 +148,8 @@ class OLSRegressionResult(BaseModel):
     collinearity_warning: Optional[str] = None
     small_sample_leverage_warning: Optional[str] = None
     coefficients: List[RegressionCoefficient] = Field(default_factory=list)
+    diagnostics: Optional[OLSDiagnosticSuite] = None
+    remedial_huber: Optional[RemedialEstimatorResult] = None
 
 
 class WithinGroupDecomposition(BaseModel):

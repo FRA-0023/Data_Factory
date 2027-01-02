@@ -24,13 +24,23 @@ from worker.contracts.econometrics import (
     IdentificationGateDiagnostic,
     LocalRDDResult,
     MulticollinearityPair,
+    OLSDiagnosticSuite,
     OLSRegressionResult,
     RegressionCoefficient,
+    RemedialEstimatorResult,
     SingleSpecificationRun,
     SpecificationCurveResult,
     UnivariateStatistic,
     VIFEntry,
     WithinGroupDecomposition,
+)
+from worker.contracts.data_quality import (
+    ColumnQualityProfile,
+    DataQualityIssue,
+    ForeignKeyAudit,
+    RelationalSchemaAudit,
+    SchemaDriftReport,
+    TableSchemaProfile,
 )
 from worker.contracts.analytics import (
     CategoryMarginBreakdown,
@@ -143,6 +153,8 @@ __all__ = [
     "MulticollinearityPair",
     "VIFEntry",
     "RegressionCoefficient",
+    "RemedialEstimatorResult",
+    "OLSDiagnosticSuite",
     "OLSRegressionResult",
     "WithinGroupDecomposition",
     "CohortDiDResult",
@@ -234,4 +246,11 @@ __all__ = [
     "PANICFactorTestResult",
     "PanelUnitRootSecondGenResult",
     "PanelEconometricsResult",
+    # Data Quality & Relational Schema
+    "DataQualityIssue",
+    "ColumnQualityProfile",
+    "SchemaDriftReport",
+    "TableSchemaProfile",
+    "ForeignKeyAudit",
+    "RelationalSchemaAudit",
 ]

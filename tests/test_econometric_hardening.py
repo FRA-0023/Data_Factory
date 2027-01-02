@@ -282,3 +282,106 @@ def test_html_template_renders_localized_figure_pills():
     )
     assert '<span class="exhibit-pill">EXHIBIT 1</span>' in html_en
 
+
+def test_ols_diagnostics_clean_linear_homoskedastic_normal():
+    from worker.econometric_advanced import compute_ols_robust
+
+    rng = np.random.default_rng(123)
+    n = 300
+    x1 = rng.normal(0.0, 1.0, n)
+    x2 = rng.normal(0.0, 1.0, n)
+    y = 2.0 + 1.5 * x1 - 0.8 * x2 + rng.normal(0.0, 0.5, n)
+    df = pd.DataFrame({"y": y, "x1": x1, "x2": x2})
+
+    res = compute_ols_robust(df, "y", ["x1", "x2"])
+    assert res is not None
+    assert res.diagnostics is not None
+    d = res.diagnostics
+    assert d.collinearity_passed is True
+    assert d.linearity_passed is True
+    assert d.homoskedasticity_passed is True
+    assert d.normality_passed is True
+    assert d.influential_passed is True
+    assert d.durbin_watson_stat is not None and 1.5 < d.durbin_watson_stat < 2.5
+    assert res.remedial_huber is None
+
+
+def test_ols_diagnostics_detects_nonlinearity_and_heteroskedasticity():
+    from worker.econometric_advanced import compute_ols_robust
+
+    rng = np.random.default_rng(42)
+    n = 250
+    x = rng.uniform(0.5, 5.0, n)
+    # Forte componente quadratica + varianza crescente con x
+    y = 1.0 + 0.5 * x + 1.2 * (x ** 2) + rng.normal(0.0, 0.8 * x, n)
+    df = pd.DataFrame({"y": y, "x": x})
+
+    res = compute_ols_robust(df, "y", ["x"])
+    assert res is not None and res.diagnostics is not None
+    d = res.diagnostics
+    assert d.linearity_passed is False
+    assert d.reset_p_value is not None and d.reset_p_value < 0.05
+    assert d.homoskedasticity_passed is False
+    assert d.bp_p_value is not None and d.bp_p_value < 0.05
+    assert "flag_nonlinearity_specification_review" in d.remedial_actions
+    assert "use_hc3_or_cr1_robust_se" in d.remedial_actions
+
+
+def test_ols_diagnostics_detects_influential_outliers_and_triggers_huber_rlm():
+    from worker.econometric_advanced import compute_ols_robust
+
+    rng = np.random.default_rng(7)
+    n = 120
+    x = rng.normal(0.0, 1.0, n)
+    y = 1.0 + 2.0 * x + rng.normal(0.0, 0.3, n)
+    # Inserimento di un outlier ad alta leva che distorce fortemente OLS
+    x[0] = 8.0
+    y[0] = -40.0
+    df = pd.DataFrame({"y": y, "x": x})
+
+    res = compute_ols_robust(df, "y", ["x"])
+    assert res is not None and res.diagnostics is not None
+    assert res.diagnostics.influential_passed is False
+    assert res.diagnostics.max_cooks_d is not None and res.diagnostics.max_cooks_d > 1.0
+    assert res.remedial_huber is not None
+    assert res.remedial_huber.converged is True
+
+    ols_slope = next(c.estimate for c in res.coefficients if c.term == "x")
+    huber_slope = next(c.estimate for c in res.remedial_huber.coefficients if c.term == "x")
+    # Huber RLM resta vicino alla vera pendenza 2.0, molto meglio di OLS distorto
+    assert abs(huber_slope - 2.0) < abs(ols_slope - 2.0)
+    assert abs(huber_slope - 2.0) < 0.25
+
+
+def test_attach_quasi_experimental_propagates_ols_diagnostic_gates():
+    from worker.contracts import ColumnRoleAssignment, EconomicRole, EconomicSchemaMapping
+    from worker.econometric_engine import EconometricEngine
+
+    rng = np.random.default_rng(99)
+    n = 150
+    x = rng.uniform(1.0, 6.0, n)
+    y = 2.0 + x ** 2 + rng.normal(0.0, 0.5 * x, n)
+    df = pd.DataFrame({"revenue": y, "price_index": x})
+
+    mapping = EconomicSchemaMapping(
+        primary_monetary_col="revenue",
+        assignments={
+            "revenue": ColumnRoleAssignment(column="revenue", role=EconomicRole.MONETARY_FLOW),
+            "price_index": ColumnRoleAssignment(column="price_index", role=EconomicRole.ECONOMIC_RATIO),
+        },
+    )
+    dossier = EconometricEngine.compute_dossier(df, mapping, dataset_name="synth.csv", lang="it")
+    dossier = EconometricEngine.attach_quasi_experimental(
+        dossier,
+        df,
+        ols={"dependent": "revenue", "predictors": ["price_index"]},
+        lang="it",
+    )
+    assumptions = {g.assumption_name: g for g in dossier.identification_diagnostics}
+    assert "functional_form_linearity" in assumptions
+    assert assumptions["functional_form_linearity"].passed is False
+    assert "homoskedasticity" in assumptions
+    assert "residual_normality" in assumptions
+    assert "no_dominant_influential_outliers" in assumptions
+
+

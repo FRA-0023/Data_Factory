@@ -15,8 +15,10 @@ from scipy import stats
 from worker.contracts import (
     CohortDiDResult,
     LocalRDDResult,
+    OLSDiagnosticSuite,
     OLSRegressionResult,
     RegressionCoefficient,
+    RemedialEstimatorResult,
     VIFEntry,
     WithinGroupDecomposition,
 )
@@ -114,13 +116,298 @@ def compute_vif_table(df: pd.DataFrame, cols: List[str]) -> List[VIFEntry]:
     out.sort(key=lambda e: e.vif, reverse=True)
     return out
 
+def _safe_ols_r2(X: np.ndarray, y: np.ndarray) -> float:
+    """Calcola R^2 ausiliario con pseudo-inversa stabile per test LM diagnostici."""
+    ss_tot = float(np.sum((y - np.mean(y)) ** 2))
+    if ss_tot <= 1e-15:
+        return 0.0
+    beta, _, _, _ = np.linalg.lstsq(X, y, rcond=None)
+    resid = y - X @ beta
+    r2 = 1.0 - float(np.sum(resid ** 2)) / ss_tot
+    return float(np.clip(r2, 0.0, 1.0))
+
+
+def compute_huber_rlm(
+    X: np.ndarray,
+    y: np.ndarray,
+    terms: Sequence[str],
+    ols_beta: Optional[np.ndarray] = None,
+    c: float = 1.345,
+    max_iter: int = 50,
+    tol: float = 1e-6,
+) -> Optional[RemedialEstimatorResult]:
+    """Stima robusta M-estimator di Huber via IRLS con scala MAD e standard error sandwich."""
+    n, k = X.shape
+    if n <= k + 1:
+        return None
+    beta, _, _, _ = np.linalg.lstsq(X, y, rcond=None)
+    converged = False
+    n_iter = 0
+    scale = 1.0
+
+    for it in range(1, max_iter + 1):
+        n_iter = it
+        resid = y - X @ beta
+        mad = float(np.median(np.abs(resid - np.median(resid))))
+        scale = mad / 0.6744897501960817 if mad > 1e-12 else float(np.std(resid, ddof=k))
+        if scale <= 1e-12 or not math.isfinite(scale):
+            return None
+        u = resid / scale
+        abs_u = np.abs(u)
+        w = np.where(abs_u <= c, 1.0, c / np.clip(abs_u, 1e-12, None))
+        sw = np.sqrt(w)
+        Xw = X * sw[:, None]
+        yw = y * sw
+        beta_new, _, _, _ = np.linalg.lstsq(Xw, yw, rcond=None)
+        step = float(np.max(np.abs(beta_new - beta)))
+        beta = beta_new
+        if step < tol:
+            converged = True
+            break
+
+    resid = y - X @ beta
+    u = resid / scale
+    psi = np.where(np.abs(u) <= c, u, c * np.sign(u))
+    psi_prime = (np.abs(u) <= c).astype(float)
+    mean_pp = float(np.mean(psi_prime))
+    if mean_pp <= 1e-8:
+        mean_pp = 1e-8
+
+    k_factor = 1.0 + (k / n) * (float(np.var(psi_prime)) / (mean_pp ** 2))
+    xtx_inv = np.linalg.pinv(X.T @ X)
+    psi_var = float(np.sum(psi ** 2)) / max(n - k, 1)
+    cov = (k_factor ** 2) * (scale ** 2) * (psi_var / (mean_pp ** 2)) * xtx_inv
+    se = np.sqrt(np.clip(np.diag(cov), 0.0, None))
+    dof = max(n - k, 1)
+    tcrit = float(stats.t.ppf(0.975, dof))
+
+    coefs: List[RegressionCoefficient] = []
+    for i, term in enumerate(terms):
+        t_stat = float(beta[i] / se[i]) if se[i] > 0 else 0.0
+        coefs.append(
+            RegressionCoefficient(
+                term=str(term),
+                estimate=float(beta[i]),
+                std_error=float(se[i]),
+                t_stat=t_stat,
+                p_value=float(2.0 * stats.t.sf(abs(t_stat), dof)),
+                ci95_low=float(beta[i] - tcrit * se[i]),
+                ci95_high=float(beta[i] + tcrit * se[i]),
+            )
+        )
+
+    max_div_pct: Optional[float] = None
+    if ols_beta is not None and len(ols_beta) == len(beta) and len(beta) > 1:
+        divs = []
+        for idx in range(1, len(beta)):
+            denom = max(abs(float(ols_beta[idx])), 1e-9)
+            divs.append(abs(float(beta[idx] - ols_beta[idx])) / denom * 100.0)
+        if divs:
+            max_div_pct = round(max(divs), 2)
+
+    return RemedialEstimatorResult(
+        estimator_name="huber_rlm",
+        tuning_constant=c,
+        scale_mad=round(scale, 6),
+        converged=converged,
+        n_iter=n_iter,
+        max_abs_coef_divergence_pct=max_div_pct,
+        coefficients=coefs,
+    )
+
+
+def run_ols_diagnostics(
+    df_clean: pd.DataFrame,
+    predictors: List[str],
+    X: np.ndarray,
+    y: np.ndarray,
+    beta: np.ndarray,
+    resid: np.ndarray,
+    h: np.ndarray,
+    has_clusters: bool = False,
+) -> OLSDiagnosticSuite:
+    """
+    Valuta tutte le proprieta classiche prima della regressione finale:
+    multicollinearita (VIF), linearita (Ramsey RESET), omoschedasticita (Breusch-Pagan e White),
+    normalita dei residui (Jarque-Bera e Shapiro-Wilk), autocorrelazione (Durbin-Watson) e punti influenti (Cook's D).
+    """
+    n, k = X.shape
+    y_hat = X @ beta
+    warnings_list: List[str] = []
+    remedial_actions: List[str] = []
+
+    vif_table = compute_vif_table(df_clean, predictors) if len(predictors) >= 2 else []
+    max_vif = round(max((v.vif for v in vif_table), default=1.0), 3) if vif_table else None
+    collinearity_passed = bool(max_vif is None or max_vif < 10.0)
+    if not collinearity_passed:
+        warnings_list.append(f"Multicollinearita critica rilevata (VIF massimo = {max_vif:.2f} >= 10).")
+
+    ssr_base = float(np.sum(resid ** 2))
+    resid_var = float(np.var(resid))
+
+    # 1. Ramsey RESET (potenze y_hat^2, y_hat^3)
+    reset_f: Optional[float] = None
+    reset_p: Optional[float] = None
+    linearity_passed: Optional[bool] = None
+    if n > k + 3 and ssr_base > 1e-15 and float(np.std(y_hat)) > 1e-12:
+        y_std = (y_hat - np.mean(y_hat)) / np.std(y_hat)
+        X_aug = np.column_stack([X, y_std ** 2, y_std ** 3])
+        beta_aug, _, _, _ = np.linalg.lstsq(X_aug, y, rcond=None)
+        ssr_aug = float(np.sum((y - X_aug @ beta_aug) ** 2))
+        q_reset = 2
+        df_den = n - (k + q_reset)
+        if df_den > 0 and ssr_aug > 1e-15:
+            num = max(0.0, ssr_base - ssr_aug) / q_reset
+            den = ssr_aug / df_den
+            reset_f = round(float(num / den), 4)
+            reset_p = float(stats.f.sf(reset_f, q_reset, df_den))
+            linearity_passed = bool(reset_p >= 0.05)
+            if not linearity_passed:
+                warnings_list.append(
+                    f"Ramsey RESET rigetta la forma funzionale lineare (F={reset_f:.3f}, p={reset_p:.4e}): "
+                    "valutare termini non lineari o trasformazione logaritmica."
+                )
+                remedial_actions.append("flag_nonlinearity_specification_review")
+
+    # 2. Breusch-Pagan e White (omoschedasticita)
+    bp_stat: Optional[float] = None
+    bp_p: Optional[float] = None
+    white_stat: Optional[float] = None
+    white_p: Optional[float] = None
+    white_variant = "full"
+    homosk_passed: Optional[bool] = None
+    if n > k + 2 and resid_var > 1e-15:
+        e2 = resid ** 2
+        r2_bp = _safe_ols_r2(X, e2)
+        bp_stat = round(float(n * r2_bp), 4)
+        df_bp = max(k - 1, 1)
+        bp_p = float(stats.chi2.sf(bp_stat, df_bp))
+
+        p_vars = X[:, 1:]
+        m_pred = p_vars.shape[1]
+        full_terms_count = 1 + m_pred + (m_pred * (m_pred + 1)) // 2
+        if m_pred <= 8 and n > full_terms_count + 3:
+            quad_cols = [np.ones((n, 1)), p_vars]
+            for i in range(m_pred):
+                for j in range(i, m_pred):
+                    quad_cols.append((p_vars[:, i] * p_vars[:, j])[:, None])
+            X_white = np.hstack(quad_cols)
+            white_variant = "full"
+        else:
+            y_s = (y_hat - np.mean(y_hat)) / max(float(np.std(y_hat)), 1e-12)
+            X_white = np.column_stack([np.ones(n), y_s, y_s ** 2])
+            white_variant = "wooldridge_special"
+
+        df_white = max(int(np.linalg.matrix_rank(X_white)) - 1, 1)
+        r2_w = _safe_ols_r2(X_white, e2)
+        white_stat = round(float(n * r2_w), 4)
+        white_p = float(stats.chi2.sf(white_stat, df_white))
+
+        homosk_passed = bool(bp_p >= 0.05 and white_p >= 0.05)
+        if not homosk_passed:
+            warnings_list.append(
+                f"Eteroschedasticita rilevata (BP p={bp_p:.4e}, White p={white_p:.4e}): "
+                "standard error classici distorti, applicati errori robusti."
+            )
+            remedial_actions.append("use_hc3_or_cr1_robust_se")
+
+    # 3. Normalita dei residui (Jarque-Bera + Shapiro-Wilk per n <= 5000)
+    jb_stat: Optional[float] = None
+    jb_p: Optional[float] = None
+    shapiro_stat: Optional[float] = None
+    shapiro_p: Optional[float] = None
+    normality_passed: Optional[bool] = None
+    if n >= 8 and resid_var > 1e-15:
+        jb_res = stats.jarque_bera(resid)
+        jb_stat = round(float(jb_res.statistic), 4)
+        jb_p = float(jb_res.pvalue)
+        normality_passed = bool(jb_p >= 0.05)
+        if n <= 5000:
+            sh_res = stats.shapiro(resid)
+            shapiro_stat = round(float(sh_res.statistic), 4)
+            shapiro_p = float(sh_res.pvalue)
+            normality_passed = bool(jb_p >= 0.05 and shapiro_p >= 0.05)
+        if not normality_passed:
+            warnings_list.append(
+                f"Deviazione dalla normalita dei residui (JB p={jb_p:.4e}"
+                + (f", Shapiro p={shapiro_p:.4e}" if shapiro_p is not None else "")
+                + "): in campioni piccoli affidarsi a inferenza robusta o bootstrap."
+            )
+            if n < 50:
+                remedial_actions.append("small_sample_non_normal_caution")
+
+    # 4. Autocorrelazione (Durbin-Watson)
+    dw_stat: Optional[float] = None
+    if n >= 3 and ssr_base > 1e-15:
+        dw_stat = round(float(np.sum(np.diff(resid) ** 2) / ssr_base), 4)
+
+    # 5. Punti influenti (Distanza di Cook e leva massima)
+    max_cooks_d: Optional[float] = None
+    influential_count = 0
+    influential_pct = 0.0
+    max_h = round(float(np.max(h)), 4) if len(h) > 0 else None
+    influential_passed = True
+    mse = ssr_base / max(n - k, 1)
+    if mse > 1e-15 and len(h) == n:
+        denom_h = np.clip(1.0 - h, 1e-6, None)
+        cooks_d = (resid ** 2 / (k * mse)) * (h / (denom_h ** 2))
+        max_cooks_d = round(float(np.max(cooks_d)), 4)
+        thresh = 4.0 / n
+        influential_count = int(np.sum(cooks_d > thresh))
+        influential_pct = round(float(influential_count / n * 100.0), 2)
+        if max_cooks_d > 0.5 or (influential_pct > 10.0 and max_cooks_d > 0.2):
+            influential_passed = False
+            warnings_list.append(
+                f"Osservazioni influenti rilevate (Cook's D max={max_cooks_d:.3f}, "
+                f"{influential_count} obs oltre 4/n pari al {influential_pct:.1f}%): attivato stimatore robusto Huber RLM."
+            )
+            remedial_actions.append("estimate_huber_rlm_comparison")
+
+    if has_clusters:
+        rec_est = "ols_cr1_clustered"
+    elif not influential_passed:
+        rec_est = "huber_rlm_with_ols_hc3"
+    else:
+        rec_est = "ols_hc3"
+
+    return OLSDiagnosticSuite(
+        vif_table=vif_table,
+        max_vif=max_vif,
+        collinearity_passed=collinearity_passed,
+        reset_f_stat=reset_f,
+        reset_p_value=reset_p,
+        linearity_passed=linearity_passed,
+        bp_lm_stat=bp_stat,
+        bp_p_value=bp_p,
+        white_lm_stat=white_stat,
+        white_p_value=white_p,
+        white_variant=white_variant,
+        homoskedasticity_passed=homosk_passed,
+        jb_stat=jb_stat,
+        jb_p_value=jb_p,
+        shapiro_stat=shapiro_stat,
+        shapiro_p_value=shapiro_p,
+        normality_passed=normality_passed,
+        durbin_watson_stat=dw_stat,
+        max_cooks_d=max_cooks_d,
+        influential_obs_count=influential_count,
+        influential_obs_pct=influential_pct,
+        max_leverage=max_h,
+        influential_passed=influential_passed,
+        recommended_estimator=rec_est,
+        remedial_actions=remedial_actions,
+        warnings=warnings_list,
+    )
+
+
 def compute_ols_robust(
     df: pd.DataFrame,
     dependent_var: str,
     predictors: List[str],
     cluster_col: Optional[str] = None,
+    run_diagnostics: bool = True,
 ) -> Optional[OLSRegressionResult]:
-    """OLS con errori standard HC3, oppure CR1 clusterizzati se i cluster sono almeno 5."""
+    """OLS con valutazione diagnostica pre-stima completa, errori robusti HC3/CR1 e rimedio Huber RLM su outlier influenti."""
     unique_predictors = list(dict.fromkeys(predictors))
     cols = list(dict.fromkeys([dependent_var] + unique_predictors + ([cluster_col] if cluster_col else [])))
     data = df[cols].copy()
@@ -163,9 +450,19 @@ def compute_ols_robust(
     max_h = float(np.max(h)) if len(h) > 0 else 0.0
     small_sample_leverage_warning: Optional[str] = None
 
+    has_clusters = bool(cluster_col and data[cluster_col].nunique() >= 5)
+    diagnostics: Optional[OLSDiagnosticSuite] = None
+    remedial_huber: Optional[RemedialEstimatorResult] = None
+    terms = ["intercept"] + unique_predictors
+
+    if run_diagnostics:
+        diagnostics = run_ols_diagnostics(data, unique_predictors, X, y, beta, resid, h, has_clusters=has_clusters)
+        if not diagnostics.influential_passed or diagnostics.normality_passed is False:
+            remedial_huber = compute_huber_rlm(X, y, terms, ols_beta=beta)
+
     n_clusters = None
     se_type = "HC3"
-    if cluster_col and data[cluster_col].nunique() >= 5:
+    if has_clusters:
         # Aggregazione per cluster in O(N) tramite factorize + bincount per evitare scansioni O(G*N)
         codes, uniques = pd.factorize(data[cluster_col], sort=False)
         n_clusters = int(len(uniques))
@@ -189,7 +486,6 @@ def compute_ols_robust(
 
     se = np.sqrt(np.clip(np.diag(cov), 0, None))
     tcrit = stats.t.ppf(0.975, dof)
-    terms = ["intercept"] + unique_predictors
     coefs = []
     for i, term in enumerate(terms):
         t_stat = float(beta[i] / se[i]) if se[i] > 0 else 0.0
@@ -212,6 +508,8 @@ def compute_ols_robust(
         collinearity_warning=collinearity_warning,
         small_sample_leverage_warning=small_sample_leverage_warning,
         coefficients=coefs,
+        diagnostics=diagnostics,
+        remedial_huber=remedial_huber,
     )
 
 

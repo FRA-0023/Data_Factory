@@ -7,7 +7,7 @@
 [![Audience](https://img.shields.io/badge/Audience-Academic%20%7C%20Executive%20%7C%20Technical%20%7C%20Custom-purple)](#)
 [![i18n](https://img.shields.io/badge/i18n-Italian%20%7C%20English%20(Native)-indigo)](#)
 [![Container](https://img.shields.io/badge/Docker-1%3A1%20Non--Root%20%7C%20Chromium-2496ED?logo=docker)](#)
-[![Tests](https://img.shields.io/badge/Tests-226%2F226%20Passing%20(100%25)-success)](#)
+[![Tests](https://img.shields.io/badge/Tests-235%2F235%20Passing%20(100%25)-success)](#)
 [![License: Proprietary](https://img.shields.io/badge/License-Proprietary%20%7C%20All%20Rights%20Reserved-red.svg)](LICENSE)
 
 > Complete mathematical isolation between deterministic Python econometric compute and downstream probabilistic LLM synthesis via typed Pydantic v2 contracts. Multi-format tabular ingestion, sample selection drift monitoring, causal inference estimators, and automated multi-profile audience calibration.
@@ -89,10 +89,14 @@ The runtime operates with zero memory footprint at rest (0 MB RAM), terminating 
   If $\Delta \mu > 15\%$, execution halts via `SelectionDriftError`, preventing parameter distortion from sample truncation.
 - **Cryptographic Provenance:** Generates an immutable SHA-256 hash over the cleaned data matrix, recorded alongside sample attrition counts in `table1_sample_attrition.csv`.
 
+### 3.2b Data Quality & Relational Schema Manifest (`worker/data_quality.py`, `worker/contracts/data_quality.py`)
+- **Explicit Ground-Truth Schema Documentation:** Inspects SQLite databases (`PRAGMA table_info`, `PRAGMA foreign_key_list`), multi-file tabular directories (CSV, Parquet, Excel), or in-memory DataFrame maps to write out an exact, verified schema manifest in Markdown (`--doc`), JSON (`--out`), and Mermaid `erDiagram` (`--mermaid`), eliminating downstream schema hallucinations across joins, SQL queries, and econometric models.
+- **Relational Integrity & Quality Checks:** Measures null rates, row and primary-key duplicates, constant columns, temporal gaps, schema drift against expected contracts, foreign-key orphan counts, and true join cardinality (`1:1`, `1:N`, `N:1`, `M:N` with explicit `join_explosion_risk` flagging).
+
 ### 3.3 Advanced Econometrics & Causal Inference (`worker/econometric_engine.py`, `worker/econometric_advanced.py`)
 - **Distributional Metrics:** Vectorized Gini inequality index ($O(n \log n)$), Herfindahl-Hirschman market concentration ($HHI \in [0, 10,000]$), Tukey interquartile extreme fences.
-- **Diagnostics:** Correlation matrix inversion for Variance Inflation Factors ($\text{VIF} > 5.0$), Mann-Whitney U test, Cliff's delta non-parametric effect sizes.
-- **Robust Regression:** OLS with MacKinnon-White HC3 leverage correction, Cameron-Miller cluster-robust standard errors (CR1), and explicit rank-deficiency / condition-number warnings when $X'X$ is ill-conditioned.
+- **Diagnostics:** Correlation matrix inversion for Variance Inflation Factors ($\text{VIF} > 5.0$), full pre-estimation OLS diagnostic battery (`OLSDiagnosticSuite`: Ramsey RESET linearity, Breusch-Pagan and White/Wooldridge homoskedasticity, Jarque-Bera and Shapiro-Wilk residual normality, Durbin-Watson autocorrelation, Cook's Distance and leverage), Mann-Whitney U test, and Cliff's delta non-parametric effect sizes.
+- **Robust Regression & Remedies:** OLS with MacKinnon-White HC3 leverage correction, Cameron-Miller cluster-robust standard errors (CR1), automatic **Huber M-estimator (RLM via IRLS)** comparison when influential observations or heavy tails are detected, explicit rank-deficiency / condition-number warnings, and propagation of diagnostic gates into `dossier.identification_diagnostics`.
 - **Causal Estimators:** Staggered Callaway-Sant'Anna cohort-time Difference-in-Differences ($ATT(g, t)$ against never-treated controls with unit-level influence-function standard errors, dynamic event-study aggregation, and pre-trend testing), local linear Regression Discontinuity Design (RDD) with triangular kernel and Imbens-Kalyanaraman bandwidth, and Simpson's Paradox slope concordance tests.
 
 ### 3.4 Time Series Econometrics & Cointegration (`worker/econometric_timeseries.py`)
@@ -153,6 +157,12 @@ The script profiles the schema, runs the econometric engine, compiles the vector
 ```bash
 # 1. Inspect schema and calculate exact null rates without loading data into RAM
 python worker/factory_cli.py inspect data/sample_sales.csv --out results/schema.json
+
+# 1b. Audit relational database or multi-table folder and write explicit Markdown schema manifest + ER diagram
+python worker/factory_cli.py schema-audit data/warehouse.db \
+  --doc results/schema_manifest.md \
+  --mermaid results/er_diagram.md \
+  --out results/schema_audit.json
 
 # 2. Clean dataset against ODCS contract and export sample attrition table
 python worker/factory_cli.py clean data/sample_sales.csv \

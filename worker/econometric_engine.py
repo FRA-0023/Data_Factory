@@ -724,6 +724,89 @@ class EconometricEngine:
             model = compute_ols_robust(df, ols["dependent"], predictors, ols.get("cluster_col"))
             if model:
                 dossier.ols_models.append(model)
+                diag = model.diagnostics
+                if diag is not None:
+                    if diag.linearity_passed is not None:
+                        dossier.identification_diagnostics.append(
+                            IdentificationGateDiagnostic(
+                                estimator="ols_diagnostics",
+                                assumption_name="functional_form_linearity",
+                                passed=diag.linearity_passed,
+                                diagnostic_stat=diag.reset_p_value,
+                                threshold=0.05,
+                                action_taken=(
+                                    "linear_specification_supported"
+                                    if diag.linearity_passed
+                                    else "nonlinearity_detected_review_functional_form"
+                                ),
+                                rationale=(
+                                    f"Ramsey RESET F = {diag.reset_f_stat:.3f} (p = {diag.reset_p_value:.4e})."
+                                    if diag.reset_f_stat is not None and diag.reset_p_value is not None
+                                    else "Ramsey RESET non applicabile."
+                                ),
+                            )
+                        )
+                    if diag.homoskedasticity_passed is not None:
+                        min_het_p = min(
+                            p for p in (diag.bp_p_value, diag.white_p_value) if p is not None
+                        )
+                        dossier.identification_diagnostics.append(
+                            IdentificationGateDiagnostic(
+                                estimator="ols_diagnostics",
+                                assumption_name="homoskedasticity",
+                                passed=diag.homoskedasticity_passed,
+                                diagnostic_stat=min_het_p,
+                                threshold=0.05,
+                                action_taken=(
+                                    "homoskedasticity_not_rejected"
+                                    if diag.homoskedasticity_passed
+                                    else f"robust_se_applied_{model.se_type}"
+                                ),
+                                rationale=(
+                                    f"Breusch-Pagan p = {diag.bp_p_value:.4e}, White ({diag.white_variant}) p = {diag.white_p_value:.4e}."
+                                ),
+                            )
+                        )
+                    if diag.normality_passed is not None:
+                        dossier.identification_diagnostics.append(
+                            IdentificationGateDiagnostic(
+                                estimator="ols_diagnostics",
+                                assumption_name="residual_normality",
+                                passed=diag.normality_passed,
+                                diagnostic_stat=diag.jb_p_value,
+                                threshold=0.05,
+                                action_taken=(
+                                    "residual_normality_not_rejected"
+                                    if diag.normality_passed
+                                    else "huber_rlm_comparison_attached"
+                                ),
+                                rationale=(
+                                    f"Jarque-Bera p = {diag.jb_p_value:.4e}"
+                                    + (
+                                        f", Shapiro-Wilk p = {diag.shapiro_p_value:.4e}."
+                                        if diag.shapiro_p_value is not None
+                                        else "."
+                                    )
+                                ),
+                            )
+                        )
+                    dossier.identification_diagnostics.append(
+                        IdentificationGateDiagnostic(
+                            estimator="ols_diagnostics",
+                            assumption_name="no_dominant_influential_outliers",
+                            passed=diag.influential_passed,
+                            diagnostic_stat=diag.max_cooks_d,
+                            threshold=1.0,
+                            action_taken=(
+                                "influence_within_bounds"
+                                if diag.influential_passed
+                                else "huber_rlm_remedial_estimated"
+                            ),
+                            rationale=(
+                                f"Cook's D max = {diag.max_cooks_d}, osservazioni oltre 4/n = {diag.influential_obs_count} ({diag.influential_obs_pct:.1f}%)."
+                            ),
+                        )
+                    )
             if predictors:
                 if len(predictors) >= 2:
                     vifs = {v.feature: v.vif for v in compute_vif_table(df, predictors)}

@@ -415,6 +415,36 @@ def cmd_audit_pdf(args: argparse.Namespace) -> int:
     return 0 if check["passed"] else 1
 
 
+def cmd_schema_audit(args: argparse.Namespace) -> int:
+    from worker.data_quality import audit_relational_source
+
+    fk_rules = []
+    for raw_rule in (args.fk or []):
+        parts = [p.strip() for p in raw_rule.split(":")]
+        if len(parts) == 2 and "." in parts[0] and "." in parts[1]:
+            c_tbl, c_col = parts[0].split(".", 1)
+            p_tbl, p_col = parts[1].split(".", 1)
+            fk_rules.append((c_tbl.strip(), c_col.strip(), p_tbl.strip(), p_col.strip()))
+
+    report = audit_relational_source(
+        Path(args.source).resolve(),
+        fk_rules=fk_rules or None,
+        infer_fks=not args.no_infer_fks,
+    )
+    if args.mermaid:
+        m_path = Path(args.mermaid)
+        m_path.parent.mkdir(parents=True, exist_ok=True)
+        m_path.write_text(f"```mermaid\n{report.mermaid_er_diagram}\n```\n", encoding="utf-8")
+    if args.doc:
+        doc_path = Path(args.doc)
+        doc_path.parent.mkdir(parents=True, exist_ok=True)
+        doc_path.write_text(report.schema_markdown, encoding="utf-8")
+
+    payload = report.model_dump(mode="json")
+    _emit(payload, Path(args.out) if args.out else None)
+    return 0 if (report.referential_integrity_passed and not report.join_explosion_risk_detected) else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="factory_cli", description="Harness computazionale Data Factory OS")
     sub = p.add_subparsers(dest="command", required=True)
@@ -566,6 +596,22 @@ def build_parser() -> argparse.ArgumentParser:
     s_audit.add_argument("pdf", help="Percorso del file PDF da audire")
     s_audit.add_argument("--manifest", help="Percorso opzionale del FactsManifest JSON per la riconciliazione numerica")
     s_audit.set_defaults(func=cmd_audit_pdf)
+
+    s_schema = sub.add_parser(
+        "schema-audit",
+        help="Audit deterministico di data quality, integrita referenziale PK/FK, cardinalita join e diagramma ER Mermaid",
+    )
+    s_schema.add_argument("source", help="Percorso a database SQLite (.db/.sqlite), cartella multi-tabella o file tabellare")
+    s_schema.add_argument(
+        "--fk",
+        action="append",
+        help="Regola FK esplicita nel formato child_table.child_col:parent_table.parent_col (ripetibile)",
+    )
+    s_schema.add_argument("--no-infer-fks", action="store_true", help="Disattiva inferenza automatica delle chiavi esterne *_id")
+    s_schema.add_argument("--mermaid", help="Percorso opzionale file .md dove salvare il solo diagramma ER Mermaid")
+    s_schema.add_argument("--doc", help="Percorso opzionale file .md dove scrivere in chiaro il documento completo di Schema Manifest e Data Quality")
+    s_schema.add_argument("--out", help="Percorso opzionale file JSON del manifest completo")
+    s_schema.set_defaults(func=cmd_schema_audit)
     return p
 
 
